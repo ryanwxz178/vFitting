@@ -27,15 +27,19 @@ android {
         applicationId = "com.vfitting.app"
         minSdk = 29
         targetSdk = 35
-        versionCode = 8
+        versionCode = 9
         testInstrumentationRunner = "com.vfitting.app.TryOnLive"
-        versionName = "2.2.1"
+        versionName = "2.3.0"
     }
 
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
     }
+    // Map the model straight from the APK. Compress JNI libraries for all ABIs,
+    // so the installer extracts only the libraries needed by this device.
+    androidResources { noCompress += "onnx" }
+    packaging { jniLibs.useLegacyPackaging = true }
     sourceSets["main"].assets.setSrcDirs(listOf(webAssets, pairingAssets))
 }
 
@@ -50,6 +54,7 @@ tasks.named("preBuild") {
 
 dependencies {
     implementation("androidx.core:core:1.13.1")
+    implementation("com.microsoft.onnxruntime:onnxruntime-android:1.23.2")
     implementation("com.squareup.okhttp3:okhttp:4.12.0")
     constraints {
         implementation("org.jetbrains.kotlin:kotlin-stdlib:1.9.24")

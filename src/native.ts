@@ -6,6 +6,7 @@ interface Native {
   save(id: string, dataURL: string): void
   startLiveTilt?(): boolean
   stopLiveTilt?(): void
+  depth?(id:string, jpeg:string):void
 }
 
 declare global {
@@ -64,6 +65,24 @@ export const post: Post = async (url, headers, body, signal) => {
     signal, redirect: 'error', credentials: 'omit',
   })
   return { status: response.status, body: await response.text() }
+}
+
+// The native model only sees a small in-memory RGB thumbnail. This never
+// goes through the Mac service, even if inference fails or is cancelled.
+export async function nativeDepth(image: HTMLImageElement, w:number, h:number, signal:AbortSignal) {
+  if (!native?.depth) return
+  const canvas=document.createElement('canvas')
+  canvas.width=w
+  canvas.height=h
+  const context=canvas.getContext('2d')
+  if (!context) return
+  context.imageSmoothingQuality='high'
+  context.drawImage(image,0,0,w,h)
+  const jpeg=canvas.toDataURL('image/jpeg',.96)
+  const {status,body}=await request(id=>native.depth!(id,jpeg),signal)
+  if (status!==200) return
+  const bytes=atob(body)
+  if (bytes.length===w*h) return Uint8Array.from(bytes,c=>c.charCodeAt(0))
 }
 
 export async function exportImage(dataURL: string) {

@@ -3,6 +3,14 @@ Copyright Google LLC and The MediaPipe Authors
 https://github.com/google-ai-edge/mediapipe
 https://huggingface.co/litert-community/MediaPipe-PoseLandmarker-Lite
 
+Depth Anything V2 Small
+Lihe Yang, Bingyi Kang, Zilong Huang, Zhen Zhao, Xiaogang Xu, Jiashi Feng and Hengshuang Zhao
+https://github.com/DepthAnything/Depth-Anything-V2
+https://huggingface.co/depth-anything/Depth-Anything-V2-Small
+ONNX Community quantized export, redistributed unchanged as depth-v2-small-int8.onnx
+https://huggingface.co/onnx-community/depth-anything-v2-small/blob/main/onnx/model_quantized.onnx
+SHA-256 fcf51f1b230362b28690bb9d1809bf0431f29cad20534e3f589bd7285547f20d
+
 Apache License
 
 Version 2.0, January 2004
@@ -58,3 +66,10 @@ If the Work includes a "NOTICE" text file as part of its distribution, then any 
 9. Accepting Warranty or Additional Liability. While redistributing the Work or Derivative Works thereof, You may choose to offer, and charge a fee for, acceptance of support, warranty, indemnity, or other liability obligations and/or rights consistent with this License. However, in accepting such obligations, You may act only on Your own behalf and on Your sole responsibility, not on behalf of any other Contributor, and only if You agree to indemnify, defend, and hold each Contributor harmless for any liability incurred by, or claims asserted against, such Contributor by reason of your accepting any such warranty or additional liability.
 
 END OF TERMS AND CONDITIONS
+
+ONNX Runtime for Android (Java API) 1.23.2
+Copyright (c) Microsoft Corporation
+https://github.com/microsoft/onnxruntime/tree/v1.23.2
+https://github.com/microsoft/onnxruntime/blob/v1.23.2/LICENSE
+The MIT license text in ONNX-Runtime-LICENSE.txt also applies to this Android runtime.
+See ThirdPartyNotices-android.txt for the third-party notices distributed with version 1.23.2.

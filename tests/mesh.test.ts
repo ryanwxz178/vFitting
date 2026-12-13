@@ -194,3 +194,32 @@ test('an open stance clears background bridged by the mask while a skirt stays i
   const skirt = refineMask(input,rgba)
   assert.equal(skirt[pixel(48,100)],255)
 })
+
+test('a nearer sleeve moves relative to the chest, with no inverted triangles at the orbit limits', () => {
+  const input = person()
+  const bytes = Uint8Array.from(input.mask, (a,i) => !a ? 15 : i%width<29 ? 240 : i%width>67 ? 108 : 170)
+  const {vertices,indices,center,size,hasDepth} = makeSurface(input,{width,height,bytes})
+  assert.ok(hasDepth)
+  const lens = 2.05*Math.max(.76,size[1])
+  const project = (i:number,yaw:number,pitch=0) => {
+    const a=yaw*Math.PI/180, b=pitch*Math.PI/180
+    const z=vertices[8*i+2]-center[2]
+    const x=(vertices[8*i]-center[0])*(1-z/lens)
+    const y=(vertices[8*i+1]-center[1])*(1-z/lens)
+    const depth=z*Math.cos(a)-x*Math.sin(a)
+    const zoom=lens/(lens-y*Math.sin(b)-depth*Math.cos(b))
+    return [zoom*(x*Math.cos(a)+z*Math.sin(a)),zoom*(y*Math.cos(b)-depth*Math.sin(b))]
+  }
+  // The same camera path on a translated card would give equal travel.
+  const travel = (x:number) => project(pixel(x,60),22)[0]-project(pixel(x,60),-22)[0]
+  assert.ok(travel(23)>travel(48)+.007)
+  assert.ok(travel(48)>travel(73)+.007)
+  for (const yaw of [-22,22]) for (const pitch of [-10,10]) {
+    const points = Array.from({length:width*height},(_,i)=>project(i,yaw,pitch))
+    for (let i=0;i<indices.length;i+=3) {
+      const [x,y]=points[indices[i]], [u,v]=points[indices[i+1]], [s,t]=points[indices[i+2]]
+      assert.ok((u-x)*(t-y) > (v-y)*(s-x))
+    }
+  }
+  assert.equal(makeSurface(input,{width,height,bytes:bytes.fill(128)}).hasDepth,false)
+})

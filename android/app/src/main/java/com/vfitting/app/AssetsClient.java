@@ -52,7 +52,8 @@ final class AssetsClient extends WebViewClient {
             headers.put("Content-Security-Policy", POLICY);
             headers.put("Cache-Control", "no-store");
             headers.put("X-Content-Type-Options", "nosniff");
-            boolean binary = mime.startsWith("image/") || file.endsWith(".wasm") || file.endsWith(".task");
+            boolean binary = mime.startsWith("image/") || mime.equals("application/wasm")
+                    || mime.equals("application/octet-stream");
             return new WebResourceResponse(mime, binary ? null : "UTF-8", 200,
                     "OK", headers, stream);
         } catch (IOException error) {
@@ -65,7 +66,7 @@ final class AssetsClient extends WebViewClient {
         switch (ext) {
             case "js": case "mjs": return "application/javascript";
             case "wasm": return "application/wasm";
-            case "task": return "application/octet-stream";
+            case "task": case "onnx": return "application/octet-stream";
             case "json": return "application/json";
             case "webmanifest": return "application/manifest+json";
             case "css": return "text/css";

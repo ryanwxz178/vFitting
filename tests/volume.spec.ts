@@ -80,6 +80,7 @@ test('试穿结果可以切换视角、缩放、拖动和用键盘旋转，历�
   await expect(photo).toBeVisible()
   expect((await photo.getAttribute('src')) === image).toBe(true)
   const canvas = await enterPreview(page)
+  await expect(canvas).toHaveAttribute('data-depth','wasm')
   await expect(photo).toBeHidden()
   const front = await pixels(canvas)
   expect(Math.max(...front) - Math.min(...front)).toBeGreaterThan(60)

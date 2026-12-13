@@ -72,16 +72,30 @@ async function changed(canvas: Locator, before: Buffer) {
 }
 
 test('示例会自动播放一次，拖动松手回到原位，长按可重播和暂停', async ({ page, calls }) => {
+  // Freeze the camera between visual assertions. A software compositor can
+  // deliver a screenshot after the entire one-shot animation has finished.
+  const now = new Date('2026-12-14T00:00:00Z')
+  await page.clock.install({time:now})
+  await page.clock.pauseAt(new Date(now.getTime()+1000))
   await page.goto('/')
   await button(page, '查看示例').click()
   const canvas = await openLive(page)
+  await expect(canvas).toHaveAttribute('data-depth','wasm')
   const pause = button(page, '暂停')
   const replay = button(page, '重播')
   await expect(pause).toBeVisible()
+  await page.clock.runFor(32)
   const first = await frame(canvas)
-  await expect.poll(() => changed(canvas, first)).toBeGreaterThan(.01)
-  await expect(replay).toBeVisible({ timeout: 8_000 })
+  await page.clock.fastForward(960)
+  const side = await frame(canvas)
+  expect(await changed(canvas, first)).toBeGreaterThan(.01)
+  await page.clock.fastForward(1630)
+  expect(await changed(canvas,side)).toBeGreaterThan(.01)
+  await page.clock.fastForward(1050)
+  await expect(replay).toBeVisible()
+  expect(await changed(canvas,first)).toBeLessThan(.003)
   const resting = await frame(canvas)
+  await page.clock.resume()
 
   await canvas.scrollIntoViewIfNeeded()
   const box = (await canvas.boundingBox())!
@@ -288,4 +302,39 @@ test('新成图和历史记录打开即播放 3D Live，关闭动效、对比、
   await page.getByRole('dialog').locator('.looks button').click()
   await expectAutoplay()
   expect(calls).toEqual([status, status, inspect, edit])
+})
+
+test('两个入口和内联动效复用同一个本机推理任务，切换照片重新估算', async ({page,calls}) => {
+  await page.addInitScript(() => {
+    let count=0
+    window.VFNative = {
+      post(id) { window.vfReply(id,200,'{"ready":true}') }, cancel(){}, save(){},
+      async depth(id, jpeg) {
+        document.body.dataset.inferences=String(++count)
+        const image=new Image()
+        image.src=jpeg
+        await image.decode()
+        const w=image.naturalWidth,h=image.naturalHeight
+        document.body.dataset.modelInput=w+'x'+h
+        const values=Array.from({length:w},(_,x)=>String.fromCharCode(Math.round(255*(1-Math.abs(2*x/w-1)))))
+        window.vfReply(id,200,btoa(values.join('').repeat(h)))
+      },
+    }
+  })
+  await page.goto('/')
+  await button(page,'查看示例').click()
+  const body=page.locator('body')
+  await expect(body).toHaveAttribute('data-inferences','1')
+  const canvas=await openLive(page)
+  await expect(body).toHaveAttribute('data-model-input','252x336')
+  await expect(canvas).toHaveAttribute('data-depth','native')
+  await button(page,'返回照片').click()
+  await button(page,'3D 预览').click()
+  await expect(page.locator('.vf-volume-canvas')).toHaveAttribute('data-depth','native')
+  await expect(body).toHaveAttribute('data-inferences','1')
+  await button(page,'返回照片').click()
+  await page.getByRole('dialog').getByRole('button',{name:'单手叉腰'}).click()
+  await expect(body).toHaveAttribute('data-inferences','2')
+  await expect(page.locator('.vf-inline-live')).toHaveAttribute('data-depth','native',{timeout:12000})
+  expect(calls).toEqual([])
 })

@@ -1,4 +1,4 @@
-import { createContext, useContext, useEffect, useRef, useState, type CSSProperties, type PointerEvent, type ReactNode, type RefObject } from 'react'
+import { createContext, useCallback, useContext, useEffect, useRef, useState, type CSSProperties, type PointerEvent, type ReactNode, type RefObject } from 'react'
 import { CircleOff, LoaderCircle, Pause, Repeat, RotateCcw, Smartphone } from 'lucide-react'
 import { native } from '../native'
 import { analyzePerson, type LiveScene } from '../person'
@@ -9,7 +9,7 @@ import './live.css'
 const reduced = () => matchMedia('(prefers-reduced-motion: reduce)').matches
 type Contact = {id:number; x:number; y:number; timer:number; moved:boolean}
 
-type Cache = {src: string; mesh: LiveScene}
+type Cache = {src:string; job:AbortController; promise:Promise<LiveScene|undefined>; ready:boolean}
 const Session = createContext<{
   covered: boolean; enabled: boolean; toggle: () => void; cache:RefObject<Cache | undefined>
 } | null>(null)
@@ -19,9 +19,36 @@ const Session = createContext<{
 export function LiveSession({covered,children}:{covered:boolean; children:ReactNode}) {
   const [enabled,setEnabled]=useState(()=>!reduced())
   const cache=useRef<Cache | undefined>(undefined)
+  useEffect(()=>()=>{ cache.current?.job.abort(); cache.current=undefined },[])
+  useEffect(()=>{
+    if (!enabled && !covered && !cache.current?.ready) {
+      cache.current?.job.abort()
+      cache.current=undefined
+    }
+  },[enabled,covered])
   return <Session.Provider value={{covered,enabled,cache,toggle:()=>setEnabled(v=>!v)}}>
     {children}
   </Session.Provider>
+}
+
+// The inline photo can still be processing when the user opens a viewer.
+// Share the in-flight worker as well as the final buffers across both modes.
+export function useReconstruction() {
+  const {cache}=useContext(Session)!
+  return useCallback((src:string,image:HTMLImageElement) => {
+    if (cache.current?.src===src) return cache.current.promise
+    cache.current?.job.abort()
+    const job=new AbortController()
+    const promise=analyzePerson(image,'scene',job.signal).catch(()=>undefined).then(scene=>{
+      if (cache.current?.job===job) {
+        if (scene) cache.current.ready=true
+        else cache.current=undefined
+      }
+      return scene
+    })
+    cache.current={src,job,promise,ready:false}
+    return promise
+  },[cache])
 }
 
 export function InlineLive({src}:{src:string}) {
@@ -34,7 +61,8 @@ export function InlineLive({src}:{src:string}) {
 }
 
 export function Live({src,inline=false}:{src:string; inline?:boolean}) {
-  const {cache,toggle:toggleLive}=useContext(Session)!
+  const reconstruct=useReconstruction()
+  const {toggle:toggleLive}=useContext(Session)!
   const photo = useRef<HTMLImageElement>(null)
   const canvas = useRef<HTMLCanvasElement>(null)
   const camera = useRef<ReturnType<typeof motion> | undefined>(undefined)
@@ -89,19 +117,21 @@ export function Live({src,inline=false}:{src:string; inline?:boolean}) {
     document.addEventListener('visibilitychange',visibility)
     el.addEventListener('webglcontextlost',lost)
     image.decode().then(async () => {
-      const mesh = cache.current?.src === src ? cache.current.mesh : await analyzePerson(image,'live',job.signal)
+      if (job.signal.aborted) return
+      const mesh = await reconstruct(src,image)
       if (job.signal.aborted) return
       if (!mesh) {
         setError('未能分离人物和背景，已保留原图。')
         return
       }
       scene=liveRenderer(gl,mesh,image)
-      cache.current={src,mesh}
+      el.dataset.depth=mesh.source
       camera.current=motion(scene.draw,setPlaying)
       resize()
       setReady(true)
       if ((inline || !reduced()) && !document.hidden) camera.current.play()
-    }).catch(() => {
+    }).catch((reason) => {
+      if (import.meta.env.DEV) console.warn(reason)
       if (!job.signal.aborted) setError('暂时无法生成空间效果，请返回照片重试。')
     })
     return () => {
@@ -115,7 +145,7 @@ export function Live({src,inline=false}:{src:string; inline?:boolean}) {
       scene?.dispose()
       gl.getExtension('WEBGL_lose_context')?.loseContext()
     }
-  },[src,inline,cache])
+  },[src,inline,reconstruct])
 
   useEffect(() => {
     if (!ready || !follow) return
@@ -198,13 +228,13 @@ export function Live({src,inline=false}:{src:string; inline?:boolean}) {
     </div>
     <div className="vf-live-footer">
       {error ? <p role="alert">{error}</p> : !ready ?
-        <p role="status"><LoaderCircle size={18} className="spin"/>正在本机分离人物和背景…</p> : <>
+        <p role="status"><LoaderCircle size={18} className="spin"/>正在本机估算人物和背景深度…</p> : <>
         <div className="vf-live-tools">
           <button onClick={toggle}>{playing ? <Pause/> : <RotateCcw/>}{playing?'暂停':'重播'}</button>
           <button aria-pressed={loop} onClick={()=>{camera.current?.loop(!loop); setLoop(!loop)}}><Repeat/>循环</button>
           {tilt && <button aria-pressed={follow} onClick={()=>{if (!playing) camera.current?.reset(); setFollow(!follow)}}><Smartphone/>跟随手机</button>}
         </div>
-        <p>{follow ? '轻轻倾斜手机或拖动照片，长按重播' : '拖动照片查看景深，长按重播'}</p>
+        <p>{canvas.current?.dataset.depth==='estimate' ? '简化预览 · ' : ''}{follow ? '轻轻倾斜手机或拖动照片，长按重播' : '拖动照片查看景深，长按重播'}</p>
       </>}
     </div>
   </section>

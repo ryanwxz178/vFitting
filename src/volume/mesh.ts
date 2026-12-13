@@ -1,3 +1,5 @@
+import { shapeFromDepth, type DepthMap } from '../depth/field.ts'
+
 export type Joint = { x: number; y: number; z: number; visibility: number }
 export type Silhouette = {
   width: number
@@ -16,6 +18,7 @@ export type Surface = {
   center: [number, number, number]
   size: [number, number]
   grounded: boolean
+  hasDepth: boolean
 }
 
 const clamp = (v: number, a = 0, b = 1) => Math.max(a, Math.min(v, b))
@@ -275,8 +278,7 @@ function anatomy(joints: Joint[], w: number, h: number) {
 // Upper envelope of shallow cones around the depth samples. Bound the slope
 // even across the matte boundary so the last visible triangle cannot turn
 // inside out. Extending depth under transparent pixels doesn't extend opacity.
-function constrainSlope(z: Float32Array, w:number, h:number) {
-  const slope = .37
+function constrainSlope(z: Float32Array, w:number, h:number, slope:number) {
   for (const step of [1,-1]) {
     let i=step===1 ? 0 : z.length-1
     for (let y=0; y<h; y++) for (let x=0; x<w; x++,i+=step) {
@@ -291,7 +293,7 @@ function constrainSlope(z: Float32Array, w:number, h:number) {
 }
 
 // Surface is deliberately open at the back. UVs sample only visible material.
-export function makeSurface(input: Silhouette): Surface {
+export function makeSurface(input: Silhouette, map?:DepthMap, coverage=input.mask): Surface {
   const {width, height, mask, joints} = input
   if (!Number.isInteger(width) || !Number.isInteger(height) || width < 1 || height < 1 ||
     joints.length < 33 || width*height !== mask.length || !joints.every(j =>
@@ -300,11 +302,14 @@ export function makeSurface(input: Silhouette): Surface {
   const w = Math.round(width*scale), h = Math.round(height*scale)
   if (Math.min(w,h) < 16) throw Error('Image too narrow')
   const alpha = new Uint8Array(w*h)
+  const visible = new Uint8Array(w*h)
   let left=w, right=0, top=h, bottom=0
   for (let y=0; y<h; y++) {
     for (let x=0; x<w; x++) {
       const i = y*w+x
-      alpha[i] = mask[Math.round(y*(height-1)/(h-1))*width + Math.round(x*(width-1)/(w-1))]
+      const pixel=Math.round(y*(height-1)/(h-1))*width + Math.round(x*(width-1)/(w-1))
+      alpha[i] = mask[pixel]
+      visible[i]=coverage[pixel]
       if (alpha[i] < 112) continue
       left=Math.min(left,x)
       right=Math.max(right,x)
@@ -317,8 +322,21 @@ export function makeSurface(input: Silhouette): Surface {
   const d = interiorDistance(alpha,w,h)
   let z = new Float32Array(w*h)
   let temp = new Float32Array(w*h)
-  for (let i=0; i<z.length; i++) if (d[i]) z[i] = body.at(i%w, Math.floor(i/w), d[i])
-  constrainSlope(z,w,h)
+  const measured=map && shapeFromDepth(map,d,w,h,body.unit)
+  const eyeY=(joints[2].y+joints[5].y)*.5*h
+  const eyeX=(joints[2].x+joints[5].x)*.5*w
+  const headRadius=clamp(distance(joints[7],joints[8])*w*.72,body.unit*.22,body.unit*.32)
+  for (let i=0; i<z.length; i++) if (d[i]) {
+    const x=i%w,y=Math.floor(i/w)
+    const prior=body.at(x,y,d[i])
+    if (!measured) { z[i]=prior; continue }
+    // Keep the face coherent and retain fabric relief around the hem. In
+    // particular the depth discontinuity at a silhouette is not a real fold.
+    const face=clamp(1.7-((x-eyeX)/headRadius)**2-((y-eyeY)/(headRadius*1.35))**2)
+    const blend=(.78-.59*face)*clamp(d[i]/(body.unit*.075),.28,1)
+    z[i]=prior*1.13*(1-blend)+measured[i]*blend
+  }
+  constrainSlope(z,w,h,measured ? .61 : .37)
   // Smooth joints at intersections before estimating the surface normals.
   for (let pass=0; pass<5; pass++) {
     for (let i=0; i<z.length; i++) {
@@ -338,7 +356,7 @@ export function makeSurface(input: Silhouette): Surface {
     const nx = ((x ? z[i-1] : z[i]) - (x+1<w ? z[i+1] : z[i])) * .5
     const ny = ((z[i+w] ?? z[i]) - (z[i-w] ?? z[i])) * .5
     vertices.set([u*width/height, -v, z[i]/h, u, v, nx, ny, 1], i*8)
-    if (x+1<w && y+1<h && (alpha[i] || alpha[i+1] || alpha[i+w] || alpha[i+w+1])) {
+    if (x+1<w && y+1<h && (visible[i] || visible[i+1] || visible[i+w] || visible[i+w+1])) {
       faces.set([i,i+w,i+1, i+1,i+w,i+w+1],count)
       count+=6
     }
@@ -346,5 +364,6 @@ export function makeSurface(input: Silhouette): Surface {
   return { width, height, mask, vertices, indices:faces.slice(0,count),
     center: [(left+right)/(2*(w-1))*width/height,-(top+bottom)/(2*(h-1)),body.unit*.14/h],
     size: [(right-left)/(w-1)*width/height, (bottom-top)/(h-1)],
+    hasDepth:!!measured,
     grounded: bottom < h-1 && [27,28].some(i => joints[i].visibility > .55 && joints[i].y < 1) }
 }

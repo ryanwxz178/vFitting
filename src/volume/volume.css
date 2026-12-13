@@ -14,11 +14,7 @@
 .vf-stage {
   position: relative; width: 100%; height: clamp(228px, calc(94dvh - 275px - env(safe-area-inset-bottom)), 74vh);
   border-radius: 20px; overflow: hidden; isolation: isolate;
-  background: radial-gradient(ellipse at 46% 38%, #fff 0%, #f5f3f0 52%, #eae6e1 100%);
-}
-.vf-stage.grounded::before {
-  content: ''; position: absolute; left: 16%; right: 16%; bottom: 1%; height: 6%;
-  background: radial-gradient(ellipse, #533e292e, #533e2900 70%); pointer-events: none;
+  background: radial-gradient(ellipse at 33% 32%, #fff 0%, #f3f0ec 50%, #d8d2ca 100%);
 }
 .vf-stage p { display: grid; justify-items: center; gap: 12px; color: #615a55; font-size: 14px; text-align: center; padding: 20px }
 .vf-stage p, .vf-volume-canvas { position: absolute; inset: 0; width: 100%; height: 100%; align-content: center }

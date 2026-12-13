@@ -5,8 +5,9 @@ function compile(gl: WebGL2RenderingContext, kind: number, source: string) {
   gl.shaderSource(shader, source)
   gl.compileShader(shader)
   if (!gl.getShaderParameter(shader, gl.COMPILE_STATUS)) {
+    const reason = gl.getShaderInfoLog(shader)
     gl.deleteShader(shader)
-    throw Error('Shader unavailable')
+    throw Error(reason || 'Shader unavailable')
   }
   return shader
 }
@@ -28,6 +29,8 @@ export function upload(gl: WebGL2RenderingContext, mesh: Surface, photo: HTMLIma
   gl.enable(gl.BLEND)
   gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA)
   gl.clearColor(0,0,0,0)
+  const figure = gl.createVertexArray()
+  gl.bindVertexArray(figure)
   const vertices = gl.createBuffer()
   const indices = gl.createBuffer()
   gl.bindBuffer(gl.ARRAY_BUFFER,vertices)
@@ -35,7 +38,6 @@ export function upload(gl: WebGL2RenderingContext, mesh: Surface, photo: HTMLIma
   gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,indices)
   gl.bufferData(gl.ELEMENT_ARRAY_BUFFER,mesh.indices,gl.STATIC_DRAW)
   for (const [i,size,offset] of [[0,3,0],[1,2,3],[2,3,5]]) {
-    if (i === 2 && background) continue
     gl.enableVertexAttribArray(i)
     gl.vertexAttribPointer(i, size, gl.FLOAT, false, 32, offset*4)
   }
@@ -58,8 +60,9 @@ export function upload(gl: WebGL2RenderingContext, mesh: Surface, photo: HTMLIma
   })
   if (gl.getError() !== gl.NO_ERROR) throw Error('Texture upload failed')
   return {
-    program,
+    program, figure,
     dispose() {
+      gl.deleteVertexArray(figure)
       gl.deleteProgram(program)
       gl.deleteBuffer(vertices)
       gl.deleteBuffer(indices)

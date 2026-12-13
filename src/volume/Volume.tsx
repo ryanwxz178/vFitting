@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState, type PointerEvent } from 'react'
 import { Box, Orbit, LoaderCircle, Minus, Pause, Play, Plus, RotateCcw } from 'lucide-react'
-import { analyzePerson } from '../person'
+import { useReconstruction } from '../live/Live'
 import { loadImage } from '../photos'
 import { front, limit, renderer } from './renderer'
 import './volume.css'
@@ -19,6 +19,7 @@ const maxYaw = 22, maxPitch = 10
 const presets = [[-17,'左斜','左侧视角'],[0,'正面','正面视角'],[17,'右斜','右侧视角']] as const
 
 export function Volume({src}: {src: string}) {
+  const reconstruct = useReconstruction()
   const canvas = useRef<HTMLCanvasElement>(null)
   const camera = useRef(front)
   const scene = useRef<ReturnType<typeof renderer> | undefined>(undefined)
@@ -26,7 +27,6 @@ export function Volume({src}: {src: string}) {
   const [view, update] = useState(front)
   const [playing, play] = useState(false)
   const [ready, setReady] = useState(false)
-  const [grounded, setGrounded] = useState(false)
   const [error, setError] = useState('')
   useLayoutEffect(() => {
     camera.current = view
@@ -57,17 +57,19 @@ export function Volume({src}: {src: string}) {
     observer.observe(el)
     el.addEventListener('webglcontextlost',lost)
     loadImage(src).then(async image => {
-      const mesh = await analyzePerson(image, 'volume', job.signal)
+      if (job.signal.aborted) return
+      const mesh = await reconstruct(src,image)
       if (job.signal.aborted) return
       if (!mesh) {
         setError('未能识别清晰的人物轮廓，请返回查看照片。')
         return
       }
       scene.current = renderer(gl,mesh,image)
+      el.dataset.depth=mesh.source
       resize()
-      setGrounded(mesh.grounded)
       setReady(true)
-    }).catch(() => {
+    }).catch((reason) => {
+      if (import.meta.env.DEV) console.warn(reason)
       if (!job.signal.aborted) setError('暂时无法创建 3D 预览，请返回照片重试。')
     })
     return () => {
@@ -78,7 +80,7 @@ export function Volume({src}: {src: string}) {
       scene.current = undefined
       gl.getExtension('WEBGL_lose_context')?.loseContext()
     }
-  }, [src])
+  }, [src,reconstruct])
 
   useEffect(() => {
     if (!playing) return
@@ -124,7 +126,7 @@ export function Volume({src}: {src: string}) {
   }
   const usable = ready && !error
   return <section className="vf-volume" aria-label="立体试穿图">
-    <div className={'vf-stage' + (grounded && view.zoom === 1 ? ' grounded' : '')}>
+    <div className="vf-stage">
       <canvas ref={canvas} tabIndex={usable ? 0 : -1} className="vf-volume-canvas"
         aria-label="拖动或按方向键旋转，双指缩放和平移" data-ready={usable}
         data-yaw={view.yaw.toFixed(1)} data-zoom={view.zoom.toFixed(2)}
@@ -166,7 +168,7 @@ export function Volume({src}: {src: string}) {
         </button>
       </div>
       <p className="vf-gesture">单指拖动旋转，双指缩放或移动</p>
-      <p className="vf-depth-note">单图估算，仅支持左右各 {maxYaw}°，不含背面。</p>
+      <p className="vf-depth-note">{canvas.current?.dataset.depth==='estimate' ? '简化预览' : canvas.current?.dataset.depth==='native' ? '本机深度估算' : '单图深度估算'}，仅支持左右各 {maxYaw}°，不含背面。</p>
     </>}
   </section>
 }

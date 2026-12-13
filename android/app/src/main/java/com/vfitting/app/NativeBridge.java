@@ -46,13 +46,19 @@ public final class NativeBridge {
     private final WebView web;
     private final Context context;
     private final LiveTilt tilt;
+    private final DepthEstimator depth;
     private volatile boolean closed;
 
     NativeBridge(Context context, WebView web) {
         this.web = web;
         this.context = context.getApplicationContext();
         this.tilt = new LiveTilt(this.context, web);
+        this.depth = new DepthEstimator(this.context.getAssets(), this::reply);
         files.execute(this::clearLegacyService);
+    }
+
+    @JavascriptInterface public synchronized void depth(String id, String inputJpegDataUrl) {
+        if (!closed && id != null) depth.submit(id, inputJpegDataUrl);
     }
 
     @JavascriptInterface public synchronized boolean startLiveTilt() {
@@ -180,6 +186,10 @@ public final class NativeBridge {
 
     @JavascriptInterface public void cancel(String id) {
         if (id == null) return;
+        if (depth.cancel(id)) {
+            reply(id, 0, "已取消");
+            return;
+        }
         Call call = pending.remove(id);
         if (call != null) {
             call.cancel();
@@ -205,6 +215,7 @@ public final class NativeBridge {
         if (closed) return;
         closed = true;
         tilt.stop();
+        depth.close();
         pending.clear();
         // TLS shutdown can write a close_notify record. Activity teardown runs
         // on the UI thread, so release both network clients on the worker.

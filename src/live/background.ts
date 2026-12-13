@@ -53,6 +53,63 @@ export function includeHair(rgba:Uint8ClampedArray, mask:Uint8Array, w:number, h
   return result
 }
 
+// includeHair deliberately overfills the silhouette to erase loose strands on
+// the rear plane. Use that region as a search area, never as the visible matte.
+export function hairMatte(rgba:Uint8ClampedArray, mask:Uint8Array, expanded:Uint8Array,
+  background:Uint8Array, width:number):Uint8Array {
+  if (expanded===mask) return mask // patterned scene or no room to sample a wall
+  let end=mask.length
+  while (end && expanded[end-1]===mask[end-1]) end--
+  if (!end) return mask
+  // The expansion tapers to zero at the shoulders. Fade before the collar and
+  // protect the face, including highlights that match the wall by coincidence.
+  const shoulder=Math.ceil(end/width)
+  const top=Math.max(0,Math.floor(mask.findIndex(a=>a>127)/width))
+  const span=shoulder-top
+  const h=shoulder-Math.floor(span*.09)
+  if (span<4 || width<5) return mask
+  const outside=new Uint8Array(h*width)
+  const delta=new Int16Array(h*width)
+  for (let i=0;i<delta.length;i++) {
+    outside[i]=mask[i]<160?255:0
+    if (!expanded[i]) continue
+    const p=i*4
+    delta[i]=(background[p]-rgba[p]+2*(background[p+1]-rgba[p+1])+background[p+2]-rgba[p+2]+2)>>2
+  }
+  const inset=clearance(outside,width,h)
+  const edge=Math.max(5,span*.038)*3
+
+  const result=mask.slice()
+  for (let y=0;y<h;y++) {
+    const weight=Math.min(1,(h-y)/(.14*span))
+    for (let x=0;x<width;x++) {
+      const i=y*width+x
+      if (!expanded[i] || inset[i]>=edge) continue
+      const p=i*4
+      const r=background[p]-rgba[p], g=background[p+1]-rgba[p+1], b=background[p+2]-rgba[p+2]
+      const chroma=Math.max(r,g,b)-Math.min(r,g,b)
+      // Suppress compression halos lighter than the surrounding bright wall.
+      const contrast=background[p+1]>155 && delta[i]<0 && delta[i]>-30 ? 0 : Math.abs(delta[i])
+      // Do not grow skin, jewellery or dyed fabric into the background.
+      if (chroma>9+.28*contrast) continue
+      // A thin strand can have little contrast after resampling. Reward a
+      // narrow ridge crossing the wall, but reject broad illumination changes.
+      let ridge=0
+      if (x>=2 && x+2<width && y>=2 && y+2<h) {
+        const sign=delta[i]<0?-1:1
+        ridge=contrast-Math.min(
+          Math.max(sign*delta[i-2],sign*delta[i+2]),
+          Math.max(sign*delta[i-2*width],sign*delta[i+2*width]))
+      }
+      const signal=Math.max(0,Math.min(1,(contrast-4)/19,Math.max((contrast-9)/34,(ridge-3)/16)))
+      const alpha=Math.min(expanded[i],255*Math.sqrt(signal))
+      const blend=weight*Math.min(1,2*(1-inset[i]/edge))
+      result[i]=Math.round(mask[i]+blend*(alpha-mask[i]))
+    }
+  }
+  return result
+}
+
 // Extend illumination through the hole at successively finer scales. Averaging
 // only trusted colors on the way down prevents clothes leaking into the fill.
 function extend(rgb: Float32Array, known: Uint8Array, w: number, h: number) {

@@ -36,7 +36,7 @@ export default defineConfig({
   }],
   build: { target: ['chrome100', 'safari16'] },
   worker: { format: 'es' },
-  optimizeDeps: { include: ['@mediapipe/tasks-vision'] },
+  optimizeDeps: { include: ['@mediapipe/tasks-vision', 'onnxruntime-web/wasm'] },
   server: {
     fs: { deny: ['.env','.env.*','**/*.{crt,pem,key}','**/.git/**','**/.tryon-local/**','**/vf-pair.txt','**/tmp/**','**/android/**','**/artifacts/**'] },
     proxy: {
