@@ -1,0 +1,10 @@
+{
+  "name": "vFitting 虚拟试衣间",
+  "short_name": "vFitting",
+  "lang": "zh-CN",
+  "display": "standalone",
+  "start_url": "/",
+  "theme_color": "#ffffff",
+  "background_color": "#ffffff",
+  "icons": [{ "src": "/icon.png", "sizes": "512x512", "type": "image/png" }]
+}

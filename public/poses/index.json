@@ -1,0 +1,786 @@
+[
+  {
+    "id": "full_single_P015",
+    "name": "站姿·对立式手叉腰",
+    "category": "站姿",
+    "thumb": "/poses/full_single_P015.svg",
+    "reference": "/poses/full_single_P015.svg",
+    "prompt": "standing contrapposto, hand on hip"
+  },
+  {
+    "id": "full_single_P017",
+    "name": "站姿·越肩回眸",
+    "category": "站姿",
+    "thumb": "/poses/full_single_P017.svg",
+    "reference": "/poses/full_single_P017.svg",
+    "prompt": "standing, looking back over shoulder"
+  },
+  {
+    "id": "full_single_P018",
+    "name": "站姿·双手叉腰",
+    "category": "站姿",
+    "thumb": "/poses/full_single_P018.svg",
+    "reference": "/poses/full_single_P018.svg",
+    "prompt": "standing, hands on hips"
+  },
+  {
+    "id": "full_single_P016",
+    "name": "站姿·双手撩发",
+    "category": "站姿",
+    "thumb": "/poses/full_single_P016.svg",
+    "reference": "/poses/full_single_P016.svg",
+    "prompt": "standing, both hands sweeping hair up"
+  },
+  {
+    "id": "full_single_P012",
+    "name": "单膝立起·托腮",
+    "category": "坐姿",
+    "thumb": "/poses/full_single_P012.svg",
+    "reference": "/poses/full_single_P012.svg",
+    "prompt": "one knee up, chin in hand"
+  },
+  {
+    "id": "full_single_P024",
+    "name": "站姿·一脚向后抬起",
+    "category": "站姿",
+    "thumb": "/poses/full_single_P024.svg",
+    "reference": "/poses/full_single_P024.svg",
+    "prompt": "standing, one foot kicked up behind"
+  },
+  {
+    "id": "full_single_P029",
+    "name": "站姿·秀发飘扬",
+    "category": "站姿",
+    "thumb": "/poses/full_single_P029.svg",
+    "reference": "/poses/full_single_P029.svg",
+    "prompt": "standing, hair flowing in the wind"
+  },
+  {
+    "id": "full_single_P022",
+    "name": "站姿·手背后挺胸",
+    "category": "站姿",
+    "thumb": "/poses/full_single_P022.svg",
+    "reference": "/poses/full_single_P022.svg",
+    "prompt": "standing, arms behind back, chest out"
+  },
+  {
+    "id": "full_single_P030",
+    "name": "站姿·踮脚双臂V字",
+    "category": "站姿",
+    "thumb": "/poses/full_single_P030.svg",
+    "reference": "/poses/full_single_P030.svg",
+    "prompt": "standing on tiptoes, arms in a V"
+  },
+  {
+    "id": "full_single_P019",
+    "name": "站姿·双臂举过头顶",
+    "category": "站姿",
+    "thumb": "/poses/full_single_P019.svg",
+    "reference": "/poses/full_single_P019.svg",
+    "prompt": "standing, arms stretched overhead"
+  },
+  {
+    "id": "full_single_P020",
+    "name": "站姿·一手放后脑",
+    "category": "站姿",
+    "thumb": "/poses/full_single_P020.svg",
+    "reference": "/poses/full_single_P020.svg",
+    "prompt": "standing, one hand behind head"
+  },
+  {
+    "id": "full_single_P021",
+    "name": "站姿·手放颈间与大腿",
+    "category": "站姿",
+    "thumb": "/poses/full_single_P021.svg",
+    "reference": "/poses/full_single_P021.svg",
+    "prompt": "standing, hands on neck and thigh"
+  },
+  {
+    "id": "full_single_P025",
+    "name": "站姿·开腿双手叉腰",
+    "category": "站姿",
+    "thumb": "/poses/full_single_P025.svg",
+    "reference": "/poses/full_single_P025.svg",
+    "prompt": "standing legs apart, hands on hips"
+  },
+  {
+    "id": "full_single_P026",
+    "name": "站姿·举一臂顶胯",
+    "category": "站姿",
+    "thumb": "/poses/full_single_P026.svg",
+    "reference": "/poses/full_single_P026.svg",
+    "prompt": "standing, one arm raised, hip pushed out"
+  },
+  {
+    "id": "full_single_P027",
+    "name": "站姿·双手放后颈",
+    "category": "站姿",
+    "thumb": "/poses/full_single_P027.svg",
+    "reference": "/poses/full_single_P027.svg",
+    "prompt": "standing, both hands on nape"
+  },
+  {
+    "id": "full_single_P001",
+    "name": "后仰坐·单膝立起",
+    "category": "坐姿",
+    "thumb": "/poses/full_single_P001.svg",
+    "reference": "/poses/full_single_P001.svg",
+    "prompt": "sitting leaning back, one knee raised"
+  },
+  {
+    "id": "full_single_P002",
+    "name": "单手支撑·双腿前伸",
+    "category": "坐姿",
+    "thumb": "/poses/full_single_P002.svg",
+    "reference": "/poses/full_single_P002.svg",
+    "prompt": "propped on one hand, legs swept forward"
+  },
+  {
+    "id": "full_single_P003",
+    "name": "双手后撑·挺胸",
+    "category": "坐姿",
+    "thumb": "/poses/full_single_P003.svg",
+    "reference": "/poses/full_single_P003.svg",
+    "prompt": "hands propped behind, chest pushed out"
+  },
+  {
+    "id": "full_single_P004",
+    "name": "抱膝坐·膝盖倒向左侧",
+    "category": "坐姿",
+    "thumb": "/poses/full_single_P004.svg",
+    "reference": "/poses/full_single_P004.svg",
+    "prompt": "sitting with knees up, knees tilted to the left"
+  },
+  {
+    "id": "full_single_P005",
+    "name": "单膝立起·手抚发",
+    "category": "坐姿",
+    "thumb": "/poses/full_single_P005.svg",
+    "reference": "/poses/full_single_P005.svg",
+    "prompt": "one knee up, hand in hair"
+  },
+  {
+    "id": "full_single_P006",
+    "name": "斜伸双腿手叉腰",
+    "category": "坐姿",
+    "thumb": "/poses/full_single_P006.svg",
+    "reference": "/poses/full_single_P006.svg",
+    "prompt": "legs extended diagonally, hand on hip"
+  },
+  {
+    "id": "full_single_P007",
+    "name": "双肘撑地半躺",
+    "category": "坐姿",
+    "thumb": "/poses/full_single_P007.svg",
+    "reference": "/poses/full_single_P007.svg",
+    "prompt": "reclining on both elbows"
+  },
+  {
+    "id": "full_single_P008",
+    "name": "屈膝双手抱头",
+    "category": "坐姿",
+    "thumb": "/poses/full_single_P008.svg",
+    "reference": "/poses/full_single_P008.svg",
+    "prompt": "knees up, hands behind head"
+  },
+  {
+    "id": "full_single_P009",
+    "name": "向右倾斜·手肘支撑",
+    "category": "坐姿",
+    "thumb": "/poses/full_single_P009.svg",
+    "reference": "/poses/full_single_P009.svg",
+    "prompt": "leaning right, propped on elbow"
+  },
+  {
+    "id": "full_single_P010",
+    "name": "手扶脚踝",
+    "category": "坐姿",
+    "thumb": "/poses/full_single_P010.svg",
+    "reference": "/poses/full_single_P010.svg",
+    "prompt": "hand on ankle"
+  },
+  {
+    "id": "full_single_P011",
+    "name": "双手抱头·挺胸后仰",
+    "category": "坐姿",
+    "thumb": "/poses/full_single_P011.svg",
+    "reference": "/poses/full_single_P011.svg",
+    "prompt": "hands behind head, chest arched"
+  },
+  {
+    "id": "full_single_P013",
+    "name": "后仰双腿悬空",
+    "category": "坐姿",
+    "thumb": "/poses/full_single_P013.svg",
+    "reference": "/poses/full_single_P013.svg",
+    "prompt": "leaning back with both legs lifted"
+  },
+  {
+    "id": "full_single_P014",
+    "name": "单膝立起手握脚踝",
+    "category": "坐姿",
+    "thumb": "/poses/full_single_P014.svg",
+    "reference": "/poses/full_single_P014.svg",
+    "prompt": "one knee up, holding ankle"
+  },
+  {
+    "id": "full_single_P031",
+    "name": "跪立·双手放大腿",
+    "category": "跪立",
+    "thumb": "/poses/full_single_P031.svg",
+    "reference": "/poses/full_single_P031.svg",
+    "prompt": "kneeling upright, hands on thighs"
+  },
+  {
+    "id": "full_single_P032",
+    "name": "跪立·双手抱头",
+    "category": "跪立",
+    "thumb": "/poses/full_single_P032.svg",
+    "reference": "/poses/full_single_P032.svg",
+    "prompt": "kneeling upright, hands behind head"
+  },
+  {
+    "id": "full_single_P033",
+    "name": "单膝跪·手放膝上",
+    "category": "跪立",
+    "thumb": "/poses/full_single_P033.svg",
+    "reference": "/poses/full_single_P033.svg",
+    "prompt": "half-kneeling, hand on knee"
+  },
+  {
+    "id": "full_single_P034",
+    "name": "跪立·上身后仰",
+    "category": "跪立",
+    "thumb": "/poses/full_single_P034.svg",
+    "reference": "/poses/full_single_P034.svg",
+    "prompt": "kneeling, upper body arched back"
+  },
+  {
+    "id": "full_single_P035",
+    "name": "跪立·双臂上伸",
+    "category": "跪立",
+    "thumb": "/poses/full_single_P035.svg",
+    "reference": "/poses/full_single_P035.svg",
+    "prompt": "kneeling upright, arms stretched up"
+  },
+  {
+    "id": "full_single_P036",
+    "name": "跪立·一手抚发一手叉腰",
+    "category": "跪立",
+    "thumb": "/poses/full_single_P036.svg",
+    "reference": "/poses/full_single_P036.svg",
+    "prompt": "kneeling, one hand in hair, other on hip"
+  },
+  {
+    "id": "full_single_P037",
+    "name": "单膝跪·仰视",
+    "category": "跪立",
+    "thumb": "/poses/full_single_P037.svg",
+    "reference": "/poses/full_single_P037.svg",
+    "prompt": "half-kneeling, looking up"
+  },
+  {
+    "id": "full_single_P038",
+    "name": "跪立·侧倾手撑地",
+    "category": "跪立",
+    "thumb": "/poses/full_single_P038.svg",
+    "reference": "/poses/full_single_P038.svg",
+    "prompt": "kneeling, leaning sideways, hand on floor"
+  },
+  {
+    "id": "full_single_P039",
+    "name": "跪立·手叉腰后仰",
+    "category": "跪立",
+    "thumb": "/poses/full_single_P039.svg",
+    "reference": "/poses/full_single_P039.svg",
+    "prompt": "kneeling, hands on hips, arching"
+  },
+  {
+    "id": "full_single_P040",
+    "name": "跪立·摆腰举一臂",
+    "category": "跪立",
+    "thumb": "/poses/full_single_P040.svg",
+    "reference": "/poses/full_single_P040.svg",
+    "prompt": "kneeling, swaying hips, one arm raised"
+  },
+  {
+    "id": "full_single_P041",
+    "name": "鸭子坐·双手放腿上",
+    "category": "侧坐·鸭子坐",
+    "thumb": "/poses/full_single_P041.svg",
+    "reference": "/poses/full_single_P041.svg",
+    "prompt": "W-sitting, hands on thighs"
+  },
+  {
+    "id": "full_single_P042",
+    "name": "鸭子坐·双手前撑",
+    "category": "侧坐·鸭子坐",
+    "thumb": "/poses/full_single_P042.svg",
+    "reference": "/poses/full_single_P042.svg",
+    "prompt": "W-sitting, hands on floor in front"
+  },
+  {
+    "id": "full_single_P043",
+    "name": "鸭子坐·双手抱头",
+    "category": "侧坐·鸭子坐",
+    "thumb": "/poses/full_single_P043.svg",
+    "reference": "/poses/full_single_P043.svg",
+    "prompt": "W-sitting, hands behind head"
+  },
+  {
+    "id": "full_single_P044",
+    "name": "鸭子坐·双手后撑",
+    "category": "侧坐·鸭子坐",
+    "thumb": "/poses/full_single_P044.svg",
+    "reference": "/poses/full_single_P044.svg",
+    "prompt": "W-sitting, hands propped behind"
+  },
+  {
+    "id": "full_single_P045",
+    "name": "侧坐·双腿斜向右侧",
+    "category": "侧坐·鸭子坐",
+    "thumb": "/poses/full_single_P045.svg",
+    "reference": "/poses/full_single_P045.svg",
+    "prompt": "side-sitting, legs swept to the right"
+  },
+  {
+    "id": "full_single_P046",
+    "name": "侧坐·手贴脸颊",
+    "category": "侧坐·鸭子坐",
+    "thumb": "/poses/full_single_P046.svg",
+    "reference": "/poses/full_single_P046.svg",
+    "prompt": "side-sitting, hand on cheek"
+  },
+  {
+    "id": "full_single_P047",
+    "name": "侧坐·一臂上伸",
+    "category": "侧坐·鸭子坐",
+    "thumb": "/poses/full_single_P047.svg",
+    "reference": "/poses/full_single_P047.svg",
+    "prompt": "side-sitting, one arm stretched up"
+  },
+  {
+    "id": "full_single_P048",
+    "name": "鸭子坐·手放颈间",
+    "category": "侧坐·鸭子坐",
+    "thumb": "/poses/full_single_P048.svg",
+    "reference": "/poses/full_single_P048.svg",
+    "prompt": "W-sitting, hand at neck"
+  },
+  {
+    "id": "full_single_P049",
+    "name": "仰卧·双臂举过头顶",
+    "category": "躺卧",
+    "thumb": "/poses/full_single_P049.svg",
+    "reference": "/poses/full_single_P049.svg",
+    "prompt": "lying on back, arms overhead"
+  },
+  {
+    "id": "full_single_P050",
+    "name": "侧卧·托腮",
+    "category": "躺卧",
+    "thumb": "/poses/full_single_P050.svg",
+    "reference": "/poses/full_single_P050.svg",
+    "prompt": "lying on side, head propped on hand"
+  },
+  {
+    "id": "full_single_P051",
+    "name": "俯卧·双脚上翘",
+    "category": "躺卧",
+    "thumb": "/poses/full_single_P051.svg",
+    "reference": "/poses/full_single_P051.svg",
+    "prompt": "lying prone with feet up"
+  },
+  {
+    "id": "full_single_P052",
+    "name": "仰卧·单膝立起",
+    "category": "躺卧",
+    "thumb": "/poses/full_single_P052.svg",
+    "reference": "/poses/full_single_P052.svg",
+    "prompt": "lying on back, one knee bent up"
+  },
+  {
+    "id": "full_single_P054",
+    "name": "侧卧·腰臀曲线",
+    "category": "躺卧",
+    "thumb": "/poses/full_single_P054.svg",
+    "reference": "/poses/full_single_P054.svg",
+    "prompt": "lying on side, showing waist curve"
+  },
+  {
+    "id": "full_single_P056",
+    "name": "仰卧·双腿垂直向上",
+    "category": "躺卧",
+    "thumb": "/poses/full_single_P056.svg",
+    "reference": "/poses/full_single_P056.svg",
+    "prompt": "lying on back, both legs straight up"
+  },
+  {
+    "id": "full_single_P057",
+    "name": "侧卧·一臂举过头顶",
+    "category": "躺卧",
+    "thumb": "/poses/full_single_P057.svg",
+    "reference": "/poses/full_single_P057.svg",
+    "prompt": "lying on side, one arm overhead"
+  },
+  {
+    "id": "full_single_P058",
+    "name": "俯卧·枕臂",
+    "category": "躺卧",
+    "thumb": "/poses/full_single_P058.svg",
+    "reference": "/poses/full_single_P058.svg",
+    "prompt": "lying prone, head resting on arms"
+  },
+  {
+    "id": "full_single_P059",
+    "name": "仰卧·挺胸",
+    "category": "躺卧",
+    "thumb": "/poses/full_single_P059.svg",
+    "reference": "/poses/full_single_P059.svg",
+    "prompt": "lying on back, chest arched up"
+  },
+  {
+    "id": "full_single_P061",
+    "name": "蹲姿·手放膝上",
+    "category": "蹲姿",
+    "thumb": "/poses/full_single_P061.svg",
+    "reference": "/poses/full_single_P061.svg",
+    "prompt": "squatting, hands on knees"
+  },
+  {
+    "id": "full_single_P062",
+    "name": "蹲姿·单手撑地",
+    "category": "蹲姿",
+    "thumb": "/poses/full_single_P062.svg",
+    "reference": "/poses/full_single_P062.svg",
+    "prompt": "squatting, one hand on the floor"
+  },
+  {
+    "id": "full_single_P063",
+    "name": "蹲姿·托腮",
+    "category": "蹲姿",
+    "thumb": "/poses/full_single_P063.svg",
+    "reference": "/poses/full_single_P063.svg",
+    "prompt": "squatting, chin resting on hand"
+  },
+  {
+    "id": "full_single_P064",
+    "name": "蹲姿·手抚头发",
+    "category": "蹲姿",
+    "thumb": "/poses/full_single_P064.svg",
+    "reference": "/poses/full_single_P064.svg",
+    "prompt": "squatting, hand in hair"
+  },
+  {
+    "id": "full_single_P065",
+    "name": "踮脚蹲·双手撑地",
+    "category": "蹲姿",
+    "thumb": "/poses/full_single_P065.svg",
+    "reference": "/poses/full_single_P065.svg",
+    "prompt": "squatting on tiptoes, both hands on the floor"
+  },
+  {
+    "id": "full_single_P066",
+    "name": "蹲姿·回头",
+    "category": "蹲姿",
+    "thumb": "/poses/full_single_P066.svg",
+    "reference": "/poses/full_single_P066.svg",
+    "prompt": "squatting, looking back over shoulder"
+  },
+  {
+    "id": "full_single_P067",
+    "name": "前倾·手放膝上",
+    "category": "前倾",
+    "thumb": "/poses/full_single_P067.svg",
+    "reference": "/poses/full_single_P067.svg",
+    "prompt": "leaning forward, hands on knees"
+  },
+  {
+    "id": "full_single_P068",
+    "name": "前倾·手触小腿",
+    "category": "前倾",
+    "thumb": "/poses/full_single_P068.svg",
+    "reference": "/poses/full_single_P068.svg",
+    "prompt": "bending forward, touching shins"
+  },
+  {
+    "id": "full_single_P069",
+    "name": "前倾·一手叉腰·仰视",
+    "category": "前倾",
+    "thumb": "/poses/full_single_P069.svg",
+    "reference": "/poses/full_single_P069.svg",
+    "prompt": "leaning forward, hand on hip, looking up"
+  },
+  {
+    "id": "full_single_P070",
+    "name": "前倾·手扶大腿·收臀",
+    "category": "前倾",
+    "thumb": "/poses/full_single_P070.svg",
+    "reference": "/poses/full_single_P070.svg",
+    "prompt": "leaning forward, hands on thighs, hips pushed back"
+  },
+  {
+    "id": "full_single_P071",
+    "name": "前倾·双臂自然下垂",
+    "category": "前倾",
+    "thumb": "/poses/full_single_P071.svg",
+    "reference": "/poses/full_single_P071.svg",
+    "prompt": "bending forward, arms hanging loose"
+  },
+  {
+    "id": "full_single_P072",
+    "name": "前倾·一腿后抬",
+    "category": "前倾",
+    "thumb": "/poses/full_single_P072.svg",
+    "reference": "/poses/full_single_P072.svg",
+    "prompt": "leaning forward, one leg kicked back"
+  },
+  {
+    "id": "full_single_P073",
+    "name": "站姿后仰",
+    "category": "后仰",
+    "thumb": "/poses/full_single_P073.svg",
+    "reference": "/poses/full_single_P073.svg",
+    "prompt": "standing backbend"
+  },
+  {
+    "id": "full_single_P074",
+    "name": "跪立·后撑后仰",
+    "category": "后仰",
+    "thumb": "/poses/full_single_P074.svg",
+    "reference": "/poses/full_single_P074.svg",
+    "prompt": "kneeling, hands behind, arching back"
+  },
+  {
+    "id": "full_single_P075",
+    "name": "后仰·双臂上举",
+    "category": "后仰",
+    "thumb": "/poses/full_single_P075.svg",
+    "reference": "/poses/full_single_P075.svg",
+    "prompt": "arching back with both arms raised"
+  },
+  {
+    "id": "full_single_P077",
+    "name": "扭身·站立展臂",
+    "category": "扭身",
+    "thumb": "/poses/full_single_P077.svg",
+    "reference": "/poses/full_single_P077.svg",
+    "prompt": "standing twist with arms spread"
+  },
+  {
+    "id": "full_single_P078",
+    "name": "扭身·跪立回头",
+    "category": "扭身",
+    "thumb": "/poses/full_single_P078.svg",
+    "reference": "/poses/full_single_P078.svg",
+    "prompt": "kneeling upright, twisting to look back"
+  },
+  {
+    "id": "full_single_P079",
+    "name": "扭身·坐姿扭转上身",
+    "category": "扭身",
+    "thumb": "/poses/full_single_P079.svg",
+    "reference": "/poses/full_single_P079.svg",
+    "prompt": "seated, twisting the upper body"
+  },
+  {
+    "id": "upper80v2_P001",
+    "name": "胸前双手比心",
+    "category": "可爱",
+    "thumb": "/poses/upper80v2_P001.svg",
+    "reference": "/poses/upper80v2_P001.svg",
+    "prompt": "upper body gesture, heart shape with both hands in front of chest"
+  },
+  {
+    "id": "upper80v2_P002",
+    "name": "头顶双臂比心",
+    "category": "可爱",
+    "thumb": "/poses/upper80v2_P002.svg",
+    "reference": "/poses/upper80v2_P002.svg",
+    "prompt": "upper body gesture, big heart with arms over head"
+  },
+  {
+    "id": "upper80v2_P003",
+    "name": "脸颊旁比指尖心",
+    "category": "可爱",
+    "thumb": "/poses/upper80v2_P003.svg",
+    "reference": "/poses/upper80v2_P003.svg",
+    "prompt": "upper body gesture, finger heart beside cheek"
+  },
+  {
+    "id": "upper80v2_P004",
+    "name": "下巴下比双剪刀手",
+    "category": "可爱",
+    "thumb": "/poses/upper80v2_P004.svg",
+    "reference": "/poses/upper80v2_P004.svg",
+    "prompt": "upper body gesture, double peace sign under the chin"
+  },
+  {
+    "id": "upper80v2_P005",
+    "name": "辣妹剪刀手（手背朝外）",
+    "category": "可爱",
+    "thumb": "/poses/upper80v2_P005.svg",
+    "reference": "/poses/upper80v2_P005.svg",
+    "prompt": "upper body gesture, gyaru peace sign, back of hand facing out"
+  },
+  {
+    "id": "upper80v2_P006",
+    "name": "握拳贴脸（装可爱）",
+    "category": "可爱",
+    "thumb": "/poses/upper80v2_P006.svg",
+    "reference": "/poses/upper80v2_P006.svg",
+    "prompt": "upper body gesture, fists on cheeks, cutesy pose"
+  },
+  {
+    "id": "upper80v2_P007",
+    "name": "兔耳手势",
+    "category": "可爱",
+    "thumb": "/poses/upper80v2_P007.svg",
+    "reference": "/poses/upper80v2_P007.svg",
+    "prompt": "upper body gesture, bunny ears pose with hands on head"
+  },
+  {
+    "id": "upper80v2_P008",
+    "name": "招财猫猫爪手",
+    "category": "可爱",
+    "thumb": "/poses/upper80v2_P008.svg",
+    "reference": "/poses/upper80v2_P008.svg",
+    "prompt": "upper body gesture, maneki-neko cat paw gesture"
+  },
+  {
+    "id": "upper80v2_P009",
+    "name": "嗷呜怪兽爪姿势",
+    "category": "可爱",
+    "thumb": "/poses/upper80v2_P009.svg",
+    "reference": "/poses/upper80v2_P009.svg",
+    "prompt": "upper body gesture, playful \"rawr\" monster claw pose"
+  },
+  {
+    "id": "upper80v2_P010",
+    "name": "嘘（食指抵唇）",
+    "category": "可爱",
+    "thumb": "/poses/upper80v2_P010.svg",
+    "reference": "/poses/upper80v2_P010.svg",
+    "prompt": "upper body gesture, shush gesture, index finger on lips"
+  },
+  {
+    "id": "upper80v2_P011",
+    "name": "歪头＋手遮一眼（眨眼风）",
+    "category": "可爱",
+    "thumb": "/poses/upper80v2_P011.svg",
+    "reference": "/poses/upper80v2_P011.svg",
+    "prompt": "upper body gesture, head tilt, hand over one eye, wink style"
+  },
+  {
+    "id": "upper80v2_P012",
+    "name": "飞吻",
+    "category": "可爱",
+    "thumb": "/poses/upper80v2_P012.svg",
+    "reference": "/poses/upper80v2_P012.svg",
+    "prompt": "upper body gesture, blowing a kiss"
+  },
+  {
+    "id": "upper80v2_P013",
+    "name": "双手托下巴（花朵姿势）",
+    "category": "可爱",
+    "thumb": "/poses/upper80v2_P013.svg",
+    "reference": "/poses/upper80v2_P013.svg",
+    "prompt": "upper body gesture, chin resting on both palms, flower pose"
+  },
+  {
+    "id": "upper80v2_P014",
+    "name": "食指戳脸颊",
+    "category": "可爱",
+    "thumb": "/poses/upper80v2_P014.svg",
+    "reference": "/poses/upper80v2_P014.svg",
+    "prompt": "upper body gesture, poking cheek with index finger"
+  },
+  {
+    "id": "upper80v2_P015",
+    "name": "萌袖风双手掩嘴",
+    "category": "可爱",
+    "thumb": "/poses/upper80v2_P015.svg",
+    "reference": "/poses/upper80v2_P015.svg",
+    "prompt": "upper body gesture, covering mouth with both hands, sweater-paw style"
+  },
+  {
+    "id": "upper80v2_P016",
+    "name": "拜托姿势（双手合十）",
+    "category": "可爱",
+    "thumb": "/poses/upper80v2_P016.svg",
+    "reference": "/poses/upper80v2_P016.svg",
+    "prompt": "upper body gesture, pleading pose, palms pressed together"
+  },
+  {
+    "id": "upper80v2_P017",
+    "name": "害羞自抱",
+    "category": "可爱",
+    "thumb": "/poses/upper80v2_P017.svg",
+    "reference": "/poses/upper80v2_P017.svg",
+    "prompt": "upper body gesture, shyly hugging oneself"
+  },
+  {
+    "id": "upper80v2_P018",
+    "name": "手指取景框",
+    "category": "可爱",
+    "thumb": "/poses/upper80v2_P018.svg",
+    "reference": "/poses/upper80v2_P018.svg",
+    "prompt": "upper body gesture, finger frame gesture"
+  },
+  {
+    "id": "upper80v2_P019",
+    "name": "将头发别到耳后",
+    "category": "可爱",
+    "thumb": "/poses/upper80v2_P019.svg",
+    "reference": "/poses/upper80v2_P019.svg",
+    "prompt": "upper body gesture, tucking hair behind ear"
+  },
+  {
+    "id": "upper80v2_P020",
+    "name": "双手捧脸",
+    "category": "可爱",
+    "thumb": "/poses/upper80v2_P020.svg",
+    "reference": "/poses/upper80v2_P020.svg",
+    "prompt": "upper body gesture, cupping cheeks with both hands"
+  },
+  {
+    "id": "upper80v2_P021",
+    "name": "敬礼姿势",
+    "category": "可爱",
+    "thumb": "/poses/upper80v2_P021.svg",
+    "reference": "/poses/upper80v2_P021.svg",
+    "prompt": "upper body gesture, salute pose"
+  },
+  {
+    "id": "upper80v2_P022",
+    "name": "指向镜头",
+    "category": "可爱",
+    "thumb": "/poses/upper80v2_P022.svg",
+    "reference": "/poses/upper80v2_P022.svg",
+    "prompt": "upper body gesture, pointing at the camera"
+  },
+  {
+    "id": "upper80v2_P023",
+    "name": "打哈欠伸懒腰（一手掩口）",
+    "category": "可爱",
+    "thumb": "/poses/upper80v2_P023.svg",
+    "reference": "/poses/upper80v2_P023.svg",
+    "prompt": "upper body gesture, yawning stretch, one hand at mouth"
+  },
+  {
+    "id": "upper80v2_P024",
+    "name": "单手比心＋另一手放胸前",
+    "category": "可爱",
+    "thumb": "/poses/upper80v2_P024.svg",
+    "reference": "/poses/upper80v2_P024.svg",
+    "prompt": "upper body gesture, one-hand heart, other hand on chest"
+  },
+  {
+    "id": "upper80v2_P025",
+    "name": "从指缝间偷看",
+    "category": "可爱",
+    "thumb": "/poses/upper80v2_P025.svg",
+    "reference": "/poses/upper80v2_P025.svg",
+    "prompt": "upper body gesture, peeking through fingers"
+  }
+]
