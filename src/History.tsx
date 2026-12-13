@@ -42,7 +42,7 @@ export function Result({ look, saved, onDelete }: {look: Look; saved: boolean; o
     <button className={'result' + (large ? ' zoom' : '')} onClick={() => setLarge(!large)} aria-label={large ? '缩小图片' : '放大图片'}>
       <img src={look.image} alt={look.pose + '试穿效果'}/>
     </button>
-    <p className="note centered" role="status">{message || (deleting ? '确认从本机删除这张试穿图？' : saved ? 'AI 生成效果仅供参考，请以实物为准' : '未写入本机记录，请先保存图片')}</p>
+    <p className="note centered" role="status">{message || (deleting ? '确认从本机删除这张试穿图？' : saved ? '拼贴效果仅供参考，请以实物为准' : '未写入本机记录，请先保存图片')}</p>
     <div className="actions">{deleting ? <>
       <button className="secondary" onClick={() => setDeleting(false)}>取消</button>
       <button className="primary" disabled={working} onClick={() => run(async () => { await deleteLook(look.id); onDelete() })}>确认删除</button>

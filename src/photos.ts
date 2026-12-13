@@ -9,7 +9,7 @@ export async function loadImage(url: string) {
   return img
 }
 
-export function jpeg(img: HTMLImageElement, box = full, max = 1800) {
+export function jpeg(img: HTMLImageElement, box = full, max = 1800, quality = .93) {
   const w = img.naturalWidth * (box.right - box.left)
   const h = img.naturalHeight * (box.bottom - box.top)
   const scale = Math.min(1, max / Math.max(w, h))
@@ -22,7 +22,7 @@ export function jpeg(img: HTMLImageElement, box = full, max = 1800) {
   context.fillRect(0, 0, canvas.width, canvas.height)
   context.imageSmoothingQuality = 'high'
   context.drawImage(img, img.naturalWidth * box.left, img.naturalHeight * box.top, w, h, 0, 0, canvas.width, canvas.height)
-  const url = canvas.toDataURL('image/jpeg', 0.93)
+  const url = canvas.toDataURL('image/jpeg', quality)
   if (!url.startsWith('data:image/jpeg;')) throw new Error('图片处理失败，请选择其他照片')
   return url
 }
@@ -39,12 +39,4 @@ export async function preparePhoto(file: File) {
   } finally {
     URL.revokeObjectURL(url)
   }
-}
-
-export async function posePhoto(url: string, signal: AbortSignal) {
-  const res = await fetch(url, { signal, referrerPolicy: 'no-referrer' })
-  if (!res.ok) throw new Error('无法读取姿势图')
-  const source = URL.createObjectURL(await res.blob())
-  try { return jpeg(await loadImage(source), full, 1024) }
-  finally { URL.revokeObjectURL(source) }
 }

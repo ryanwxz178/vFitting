@@ -1,32 +1,30 @@
-import { providers, type Settings } from './generate'
 import { validProfile, emptyProfile, type Profile } from './profile'
-import { native } from './native'
 
-export function readPreferences(): { profile: Profile; settings: Settings } {
-  const defaults: Settings = { provider: 'seedream', model: providers.seedream.model, key: '' }
+export function readPreferences(): Profile {
   try {
+    sessionStorage.removeItem('vf.key')
     const info = JSON.parse(localStorage.getItem('vf.preferences') || '{}')
     const profile = validProfile(info?.profile) ? info.profile : emptyProfile
-    const { provider, model } = info
-    if ((provider === 'seedream' || provider === 'gemini') && typeof model === 'string') {
-      const stored = JSON.parse((native ? native.getKey() : sessionStorage.getItem('vf.key')) || '{}')
-      const key = stored?.provider === provider && typeof stored.key === 'string' ? stored.key : ''
-      return { profile, settings: { provider, model, key } }
-    }
-    return { profile, settings: defaults }
+    if (info?.provider || info?.model) storePreferences(profile)
+    return profile
   } catch {
-    return { profile: emptyProfile, settings: defaults }
+    return emptyProfile
   }
 }
 
-export function storePreferences(profile: Profile, { provider, model, key }: Settings) {
-  // Associate each key with the selected service to prevent accidental cross-provider use.
-  const encoded = key ? JSON.stringify({ provider, key }) : ''
-  if (native) {
-    if (!native.setKey(encoded)) throw new Error('密钥保存失败')
-  } else if (key) sessionStorage.setItem('vf.key', encoded)
-  else sessionStorage.removeItem('vf.key')
-  localStorage.setItem('vf.preferences', JSON.stringify({ profile, provider, model }))
+export function storePreferences(profile: Profile) {
+  if (validProfile(profile)) localStorage.setItem('vf.preferences', JSON.stringify({profile}))
+  else localStorage.removeItem('vf.preferences')
+}
+
+// The PAX mobile API uses a stable random installation ID for its daily quota.
+export function installId() {
+  const key = 'vf.install'
+  const cached = localStorage.getItem(key)
+  if (cached && /^[a-f0-9]{64}$/.test(cached)) return cached
+  const id = Array.from(crypto.getRandomValues(new Uint8Array(32)), b => b.toString(16).padStart(2,'0')).join('')
+  localStorage.setItem(key, id)
+  return id
 }
 
 export type Look = { id: number; image: string; pose: string }

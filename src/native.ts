@@ -1,8 +1,6 @@
 import type { Post } from './generate'
 
 interface Native {
-  getKey(): string
-  setKey(key: string): boolean
   post(id: string, url: string, headers: string, body: string): void
   cancel(id: string): void
   save(id: string, dataURL: string): void
@@ -47,7 +45,7 @@ function request(start: (id: string) => void, signal?: AbortSignal): ReturnType<
 
 export const post: Post = async (url, headers, body, signal) => {
   if (native) return request(id => native.post(id, url, JSON.stringify(headers), body), signal)
-  const response = await fetch(url, { method: 'POST', body, headers, signal, redirect: 'error' })
+  const response = await fetch(new URL(url).pathname, { method: 'POST', body, headers, signal, redirect: 'error' })
   return { status: response.status, body: await response.text() }
 }
 

@@ -15,11 +15,11 @@
 body, h1, h2, h3, p { margin: 0 }
 body { min-width: 310px }
 button, input { color: inherit; font: inherit; background: none; padding: 0; min-width: 0; border: 0 }
-button, summary, .source { cursor: pointer }
+button, .source { cursor: pointer }
 button { touch-action: manipulation; transition: background-color .16s, color .16s, transform .16s }
 button:active:not(:disabled) { transform: scale(.975) }
 button:disabled { opacity: .55 }
-button:focus-visible, summary:focus-visible, .source:focus-within { outline: 3px solid #fa858b; outline-offset: 2px }
+button:focus-visible, .source:focus-within { outline: 3px solid #fa858b; outline-offset: 2px }
 svg { flex-shrink: 0 }
 img { display: block; max-width: 100% }
 h2 { font-size: 19px; font-weight: 650; line-height: 1.45; letter-spacing: -.5px }
@@ -36,7 +36,7 @@ nav svg, .round svg { width: 21px; height: 21px; stroke-width: 1.8 }
 nav span { display: none }
 main { display: flex; flex-direction: column; flex-grow: 1; padding-top: 5px; gap: clamp(18px, 3vh, 30px); padding-bottom: calc(12px + env(safe-area-inset-bottom)) }
 .heading { margin-bottom: 10px; height: 34px }
-.heading button, .privacy, .edit, .upload, .primary, .secondary, .text-action, .profile, .services button, .actions, .search, .source, .measure, [role=alert] {
+.heading button, .privacy, .edit, .upload, .primary, .secondary, .text-action, .profile, .actions, .search, .source, .measure, [role=alert] {
   display: flex; align-items: center; justify-content: center; gap: 7px;
 }
 .heading button { height: 40px; font-size: 13px; color: #68686c; gap: 5px }
@@ -171,30 +171,22 @@ html:has(dialog[open]) { overflow: hidden }
 }
 @media (max-width: 359px) {
   .sheet { --inset: 16px }
-  .sheet .services button { font-size: 12px }
 }
 
 /* Settings */
 .required { color: var(--red); font-size: 12px; background: #fff0f0; padding: 3px 8px; border-radius: 6px; margin-left: 5px; font-weight: 500; vertical-align: 2px }
-.rule { border-top: 1px solid #eee; margin: 22px 0 }
 .fields { display: grid; grid-template-columns: repeat(6,minmax(0,1fr)); gap: 15px 10px; margin-top: 14px }
 .fields label { grid-column: span 2 }
 .fields label:nth-child(-n+2) { grid-column: span 3 }
-.fields label, .key-label { font-size: 13px; color: #5f5e63; display: grid; gap: 6px; font-weight: 500 }
-.measure, .key-label > input { position: relative; width: 100%; background: var(--panel); border-radius: 11px; overflow: hidden }
-.measure:focus-within, .key-label > input:focus { box-shadow: inset 0 0 0 1px #aaa }
+.fields label { font-size: 13px; color: #5f5e63; display: grid; gap: 6px; font-weight: 500 }
+.measure { position: relative; width: 100%; background: var(--panel); border-radius: 11px; overflow: hidden }
+.measure:focus-within { box-shadow: inset 0 0 0 1px #aaa }
 .measure:has([aria-invalid=true]) { box-shadow: inset 0 0 0 1px var(--accent) }
 .sheet input { font-weight: 400; width: 100%; height: 45px; font-size: 16px; outline: none; color: var(--ink); padding: 0 12px }
 .sheet input::placeholder { font-size: 14px; color: #97979b }
 .measure input { padding-right: 35px }
-.measure small, .measure button { position: absolute; right: 10px; color: #757477; font-size: 13px }
-.measure button { height: 100%; display: grid; place-items: center; width: 40px; right: 0 }
-.measure svg { width: 18px }
-.services, .source-list { display: grid; grid-template-columns: repeat(2,1fr); gap: 10px; margin: 13px 0 16px }
-.services button { height: 43px; border: 1px solid #dfdfe1; font-size: 14px; border-radius: 11px; gap: 4px }
-.services button[aria-pressed=true] { border-color: var(--accent); color: var(--red); background: #fff5f5 }
-.key-label { margin-top: 12px }
-summary { color: #636368; font-size: 13px; margin-top: 15px; width: fit-content }
+.measure small { position: absolute; right: 10px; color: #757477; font-size: 13px }
+.source-list { display: grid; grid-template-columns: repeat(2,1fr); gap: 10px; margin: 13px 0 16px }
 
 /* Pose picker */
 .sheet-poses { max-width: min(100%,780px) }

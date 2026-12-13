@@ -4,13 +4,14 @@ import {
   ArrowLeft, ChevronRight, CircleAlert, Eye, History as Clock, LoaderCircle, Plus,
   RefreshCw, Settings as Gear, ShieldCheck, Sparkles, X,
 } from 'lucide-react'
-import { type Slot, loadImage, posePhoto } from './photos'
-import { generate, providers } from './generate'
+import { type Slot, loadImage, jpeg, full } from './photos'
+import { analyze } from './generate'
+import { renderLook } from './render'
 import { PhotoPicker } from './PhotoPicker'
 import { Preferences } from './Settings'
 import { PoseArt, PoseChoices, PoseLibrary, highlights, shortName, type Pose } from './Poses'
 import { History, Result } from './History'
-import { addLook, readPreferences, type Look } from './storage'
+import { addLook, installId, readPreferences, type Look } from './storage'
 import { post } from './native'
 import { validProfile } from './profile'
 import './style.css'
@@ -64,15 +65,13 @@ function Tape() {
 }
 
 function FittingRoom() {
-  const [preferences, setPreferences] = useState(readPreferences)
-  const { profile, settings } = preferences
+  const [profile, setProfile] = useState(readPreferences)
   const complete = validProfile(profile)
   const [photos, setPhotos] = useState({ selfie: '', garment: '' })
   const [poses, setPoses] = useState<Pose[]>([])
   const [selected, setSelected] = useState<Pose>()
   const [loadError, setLoadError] = useState(false)
   const [panel, show] = useState<Panel>()
-  const [requireKey, setRequireKey] = useState(false)
   const [look, setLook] = useState<Look>()
   const [inHistory, setInHistory] = useState(false)
   const [saved, setSaved] = useState(false)
@@ -109,8 +108,7 @@ function FittingRoom() {
     return () => { delete window.vfBack }
   })
 
-  function openSettings(needsKey = false) {
-    setRequireKey(needsKey)
+  function openSettings() {
     show('settings')
   }
 
@@ -119,7 +117,6 @@ function FittingRoom() {
     if (!photos.selfie) return show('selfie')
     if (!photos.garment) return show('garment')
     if (!selected) return notify('请先选择姿势')
-    if (!settings.key) return openSettings(true)
     show('confirm')
   }
 
@@ -130,10 +127,12 @@ function FittingRoom() {
     show('progress')
     const timer = setTimeout(() => job.abort(new DOMException('超时', 'TimeoutError')), 210000)
     try {
-      const poseImage = await posePhoto(selected.reference, job.signal)
-      const image = await generate({
-        ...photos, profile, settings, poseImage, poseName: selected.name, posePrompt: selected.prompt,
+      const [selfie, garment] = await Promise.all([loadImage(photos.selfie), loadImage(photos.garment)])
+      const layout = await analyze({
+        deviceId: installId(), profile, poseName: selected.name,
+        selfie: jpeg(selfie, full, 768, .85), garment: jpeg(garment, full, 768, .85),
       }, post, job.signal)
+      const image = renderLook(selfie, garment, layout, profile, selected.id)
       await loadImage(image)
       if (job.signal.aborted) throw job.signal.reason
       const item = {id: Date.now(), image, pose: shortName(selected)}
@@ -198,7 +197,7 @@ function FittingRoom() {
       </button>
       <div className="generate">
         <button className="primary" onClick={prepare}><Sparkles size={21}/>生成试穿图</button>
-        <button className="privacy" onClick={() => show('privacy')}><ShieldCheck size={14}/>仅在生成时发送照片和身材数据</button>
+        <button className="privacy" onClick={() => show('privacy')}><ShieldCheck size={14}/>身材数据仅在本机使用</button>
       </div>
     </main>
     {notice && !panel && <div className="toast" role="status">{notice}</div>}
@@ -209,12 +208,12 @@ function FittingRoom() {
         close()
       }}/>}
       {panel === 'example' && <>
-        <img className="example" src="/images/example.webp" alt="示例模特穿红色针织衫，单手叉腰"/>
-        <p className="sub">示例自拍搭配红色针织衫，姿势为单手叉腰。请上传自己的照片和商品图，生成专属试穿效果。</p>
+        <img className="example" src="/images/preview.jpg" alt="示例模特穿红色针织衫，单手叉腰"/>
+        <p className="sub">示例自拍搭配红色针织衫，姿势为单手叉腰。请上传自己的照片和商品图，生成你的试穿拼贴图。</p>
         <button className="primary" onClick={close}>知道了</button>
       </>}
-      {panel === 'settings' && <Preferences saved={preferences} requireKey={requireKey} onSave={(profile, settings) => {
-        setPreferences({profile, settings})
+      {panel === 'settings' && <Preferences saved={profile} onSave={profile => {
+        setProfile(profile)
         close()
         notify(validProfile(profile) ? '设置已保存' : '已清除设置')
       }}/>}
@@ -226,8 +225,8 @@ function FittingRoom() {
       {panel === 'privacy' && <div className="help">
         <h3>保存在本机</h3>
         <p>自拍和商品图仅在本次打开期间使用。身材数据和最近 12 张试穿图保留在本机，可分别在设置和试穿记录中删除。</p>
-        <h3>发送给生成服务</h3>
-        <p>确认生成时，应用会将处理后的两张照片、所选姿势和五项身材数据直接发给你选择的服务商。请只上传有权使用的照片，并留意服务商的数据政策和计费规则。</p>
+        <h3>照片分析</h3>
+        <p>确认后，两张压缩图和姿势名称会经 PAX 发送给 DeepSeek，识别人像和服装。PAX 使用随机生成的应用标识管理用量。手机根据识别结果和本地身材数据合成拼贴图。请只上传有权使用的照片。</p>
         <h3>姿势来源</h3>
         <p>姿势列表参考 PoseWear（atuizz/posewear）及 ギア 的 AI Pose Gallery。插画由 vFitting 独立制作。</p>
       </div>}
@@ -236,18 +235,18 @@ function FittingRoom() {
           <img alt="自拍" src={photos.selfie}/><img alt="服装" src={photos.garment}/>
           <span className="drawing"><PoseArt pose={selected}/></span>
         </div>
-        <p className="sub">将自拍、服装图、所选姿势和身材数据发送给 {providers[settings.provider].name} 生成一张试穿图。服务商可能按次收费。</p>
+        <p className="sub">将两张压缩图和姿势名称发送给 PAX 的 DeepSeek 分析。身材数据留在本机，用于合成试穿拼贴图。</p>
         <button className="primary" onClick={run}>确认生成</button>
       </>}
       {panel === 'progress' && <div className="centered">
         <LoaderCircle className="spin" size={44}/>
-        <p className="sub" role="status">请保持应用打开。取消后，服务商仍可能计费。</p>
+        <p className="sub" role="status">正在分析照片和服装，请保持应用打开。</p>
         <button className="secondary" onClick={() => task.current?.abort()}>取消生成</button>
       </div>}
       {panel === 'failed' && <>
         <p role="alert"><CircleAlert size={17}/>{error}</p>
         <div className="actions">
-          <button className="secondary" onClick={() => openSettings(true)}>检查设置</button>
+          <button className="secondary" onClick={close}>返回修改</button>
           <button className="primary" onClick={prepare}>重新试穿</button>
         </div>
       </>}

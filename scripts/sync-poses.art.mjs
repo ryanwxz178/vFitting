@@ -194,8 +194,8 @@ const gesturesOnly = {
 }
 
 function figure({
-  s = [50,31], h = [50,75], arms, legs, tilt = 0, a = 6, m = false,
-  frontLegs = false, behind = [], wind = false, back = false,
+  s, h, arms, legs, tilt = 0, a, m = false,
+  frontLegs, behind, wind = false, back,
 }) {
   const [x,y] = s, [X,Y] = h
   const t = Math.atan2(x-X,Y-y)
@@ -214,7 +214,7 @@ function figure({
   return hair + armLayer(true) + (frontLegs ? body + pants : pants + body)
     + g(hx,hy,0,head(a,m)) + armLayer(false)
 }
-function bounds({s=[50,31],h=[50,75],arms,legs,wind}) {
+function bounds({s,h,arms,legs,wind}) {
   const lean = Math.atan2(s[0]-h[0],h[1]-s[1])
   const headX = s[0] + Math.round(Math.sin(lean) * 14)
   const points = [
@@ -231,11 +231,30 @@ function bounds({s=[50,31],h=[50,75],arms,legs,wind}) {
   const top = Math.floor(Math.min(...ys) + (height - H) / 2)
   return [left,top,W,H].join(' ')
 }
-export function illustrate(id) {
+function poseFor(id) {
   const n = Number(id.slice(-3))
   const [arms,a,m] = gesturesOnly[n] || []
-  const p = id.startsWith('upper') ? {arms,a,m} : pose[n]
+  const upper = id.startsWith('upper80v2_')
+  const p = upper ? {arms,a,m} : pose[n]
   if (!p || !p.arms) throw new Error('Missing illustration for ' + id)
+  return {s:[50,31], h:[50,75], behind:[], frontLegs:false, back:false, upper, a:6, ...p}
+}
+
+// Full-body coordinates for the local renderer. Keep the gesture thumbnails
+// cropped as originally drawn, but give them a neutral stance for try-on.
+export function rig(id) {
+  const {s,h,arms,legs=straight,behind,frontLegs,back,upper,a} = poseFor(id)
+  return {
+    s, h,
+    arms: arms.map(coords => coords.slice(0,4)),
+    hands: arms.map(([, , , , gesture = '', angle = 0]) => [gesture, angle]),
+    legs: legs.map(([x,y,u,v,direction=1,angle=0]) => [x,y,u,v,direction,angle]),
+    behind, frontLegs, back, upper, a,
+  }
+}
+
+export function illustrate(id) {
+  const p = poseFor(id)
   return '<svg xmlns="http://www.w3.org/2000/svg" width="768" height="1024" viewBox="' + bounds(p)
     + '" stroke-linecap="round" stroke-linejoin="round">' + figure(p) + '</svg>\n'
 }
