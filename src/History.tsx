@@ -2,6 +2,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { Download, Images, Shirt, Trash2, ZoomIn, ZoomOut } from 'lucide-react'
 import { deleteLook, listLooks, type Look } from './storage'
 import { exportImage } from './native'
+import { PreviewButton } from './volume/Volume'
 import './result.css'
 
 function method(look: Look) {
@@ -114,12 +115,13 @@ function InspectPhoto({ src, alt }: {src: string; alt: string}) {
 type ResultProps = {
   look: Look
   saved: boolean
+  preview: () => void
   onDelete: () => void
   source?: {selfie: string; garment: string}
   onAnother?: () => void
 }
 
-export function Result({ look, saved, onDelete, source, onAnother }: ResultProps) {
+export function Result({ look, saved, preview, onDelete, source, onAnother }: ResultProps) {
   const [deleting, setDeleting] = useState(false)
   const [message, setMessage] = useState('')
   const [working, setWorking] = useState(false)
@@ -138,7 +140,10 @@ export function Result({ look, saved, onDelete, source, onAnother }: ResultProps
   }
 
   return <div className="vf-result">
-    <InspectPhoto key={look.id + current} src={src} alt={current === 'tryon' ? look.pose + '试穿效果' : labels[current]}/>
+    <div className="vf-photo-frame">
+      <InspectPhoto key={look.id + current} src={src} alt={current === 'tryon' ? look.pose + '试穿效果' : labels[current]}/>
+      {current === 'tryon' && !deleting && !working && <PreviewButton open={preview}/>}
+    </div>
     {comparison && <div className="vf-compare" role="group" aria-label="对比照片">
       {(['selfie', 'tryon', 'garment'] as const).map(key => <button key={key} type="button"
         aria-pressed={current === key} disabled={working || deleting}

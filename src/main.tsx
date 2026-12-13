@@ -15,12 +15,13 @@ import { native, post } from './native'
 import { validProfile } from './profile'
 import { prioritize } from './framing'
 import { usePoseOrder } from './usePoseOrder'
+import { PreviewButton, Volume } from './volume/Volume'
 import './style.css'
 
 const titles = {
   selfie: '上传自拍', garment: '上传服装', example: '试穿示例', poses: '全部姿势', settings: '设置',
   history: '试穿记录', result: '试穿效果', confirm: '确认试穿', progress: '正在生成试穿图', failed: '生成失败', privacy: '照片和数据',
-  advice: '照片取景建议', connection: '连接试穿服务',
+  advice: '照片取景建议', connection: '连接试穿服务', volume: '3D 预览',
 }
 type Panel = keyof typeof titles
 const slots: Slot[] = ['selfie', 'garment']
@@ -46,7 +47,8 @@ function Sheet({ panel, close, back, children }: {panel: Panel; close: () => voi
     <div className="sheet-inner">
       <header className="sheet-header">
         <h2 id="dialog-title">{titles[panel]}</h2>
-        {!locked && <button aria-label={back ? '返回' : '关闭'} onClick={close} className="round">{back ? <ArrowLeft/> : <X/>}</button>}
+        {panel === 'volume' ? <button className="vf-back-photo" onClick={close}><ArrowLeft size={17}/>返回照片</button> :
+          !locked && <button aria-label={back ? '返回' : '关闭'} onClick={close} className="round">{back ? <ArrowLeft/> : <X/>}</button>}
       </header>
       {children}
     </div>
@@ -115,6 +117,7 @@ function FittingRoom() {
   const [loadError, setLoadError] = useState(false)
   const [panel, show] = useState<Panel>()
   const [look, setLook] = useState<Look>()
+  const [volume, setVolume] = useState('')
   const [inHistory, setInHistory] = useState(false)
   const [saved, setSaved] = useState(false)
   const [error, setError] = useState('')
@@ -166,6 +169,7 @@ function FittingRoom() {
 
   const back = panel === 'result' && inHistory
   function close() {
+    if (volume) return setVolume('')
     if (panel !== 'progress') show(back ? 'history' : undefined)
   }
   useEffect(() => {
@@ -318,12 +322,13 @@ function FittingRoom() {
     </main>
     {notice && !panel && <div className="toast" role="status">{notice}</div>}
 
-    {panel && <Sheet key={panel} panel={panel} close={close} back={back}>
+    {panel && <Sheet key={panel} panel={volume ? 'volume' : panel} close={close} back={back}>
+      {volume && <Volume src={volume}/>}
       {(panel === 'selfie' || panel === 'garment') && <PhotoPicker slot={panel} onSave={image => {
         setPhotos({...photos, [panel]: image})
         close()
       }}/>}
-      {panel === 'example' && <Example/>}
+      {panel === 'example' && <div hidden={!!volume}><Example preview={setVolume}/></div>}
       {panel === 'settings' && <Preferences saved={profile} onSave={profile => {
         setProfile(profile)
         close()
@@ -342,7 +347,7 @@ function FittingRoom() {
       </>}
       {panel === 'privacy' && <div className="help">
         <h3>保存在本机</h3>
-        <p>选好自拍后，手机在本地识别半身或全身并调整姿势顺序。不会为了排序上传照片或保存人体关键点。</p>
+        <p>姿势排序和 3D 预览均在手机上完成，不额外上传照片，不保存人体关键点或立体网格。</p>
         <p>{native && '拍照原图会自动保存到系统相册「vFitting」，可在相册中删除。'}用于试穿的自拍和商品图仅在本次打开期间使用。身材数据和最近 12 张试穿图保留在本机，可分别在设置和试穿记录中删除。</p>
         <h3>何时发送照片</h3>
         <p>两张照片都没上传时，点「生成试穿图」会直接用默认示例生成。只要有你自己的照片，我们都会先请你确认。</p>
@@ -387,18 +392,23 @@ function FittingRoom() {
         setSaved(true)
         show('result')
       }}/>}
-      {panel === 'result' && look && <Result look={look} saved={saved} onDelete={() => show('history')}
-        source={inHistory ? undefined : source} onAnother={inHistory ? undefined : () => show('garment')}/>}
+      {panel === 'result' && look && <div hidden={!!volume}>
+        <Result look={look} saved={saved} preview={() => setVolume(look.image)} onDelete={() => show('history')}
+          source={inHistory ? undefined : source} onAnother={inHistory ? undefined : () => show('garment')}/>
+      </div>}
     </Sheet>}
   </>
 }
 
-function Example() {
+function Example({preview}: {preview: (src: string) => void}) {
   const [view, select] = useState(1)
   const files = ['selfie.webp','tryon.jpg','tryon-pose.jpg','garment.webp']
   const labels = ['原照','原姿势','单手叉腰','商品图']
   return <>
-    <img className="example" src={'/images/' + files[view]} alt={labels[view]}/>
+    <div className="vf-photo-frame">
+      <img className="example" src={'/images/' + files[view]} alt={labels[view]}/>
+      {(view === 1 || view === 2) && <PreviewButton open={() => preview('/images/' + files[view])}/>}
+    </div>
     <div className="vf-compare">{labels.map((label,i) => <button key={label} aria-pressed={i === view} onClick={() => select(i)}>{label}</button>)}</div>
     <p className="note">同一位虚构人物、同一件针织衫。保留原姿势时，更容易对比脸部和衣领。单手叉腰时，画面外的下半身由 AI 补全。</p>
   </>

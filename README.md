@@ -1,6 +1,6 @@
 # vFitting
 
-在 REDMI 上给自己的照片换衣。2.0.2 是通过 USB 连接个人 Mac 的试用版，使用 PAX 托管的 DeepSeek 检查素材，再通过这台 Mac 已登录的 Codex 做多图编辑。手机端无需填写模型、服务器地址或密钥。
+在 REDMI 上给自己的照片换衣。2.1.0 是通过 USB 连接个人 Mac 的试用版，使用 PAX 托管的 DeepSeek 检查素材，再通过这台 Mac 已登录的 Codex 做多图编辑。手机端无需填写模型、服务器地址或密钥。
 
 ## 实际效果
 
@@ -12,6 +12,17 @@
   <img width="24%" src="public/images/tryon.jpg" alt="保留原姿势换装">
   <img width="24%" src="public/images/tryon-pose.jpg" alt="单手叉腰全身照">
 </p>
+
+## 3D 预览
+
+在试穿结果、历史记录或「查看示例」里，点成图左下角的「3D 预览」。单指拖动旋转，双指缩放和移动，或点「自动旋转」观察衣服细节。点「返回照片」或系统返回键可回到之前的图片。已有试穿图在本机处理，无需连接 Mac，也不消耗额外生成额度。
+
+<p>
+  <img width="36%" src="docs/screens/volume-upper.jpg" alt="半身试穿图的左斜视角">
+  <img width="36%" src="docs/screens/volume-full.jpg" alt="全身试穿图的右斜视角">
+</p>
+
+单张照片只提供一个角度。预览估算朝向镜头的曲面，允许从原视角左右各转 30°、上下各转 12°。头发、遮挡处和接近背景颜色的衣物边缘可能失真。看不到的背面无法还原。相册和试穿记录保留原始试穿图。
 
 ## 试穿
 

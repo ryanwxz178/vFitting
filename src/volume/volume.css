@@ -1,0 +1,43 @@
+.vf-photo-frame { position: relative }
+.vf-preview {
+  position: absolute; bottom: 12px; left: 12px; display: flex; align-items: center;
+  gap: 6px; background: #fffffff2; box-shadow: 0 1px 8px #2418111c; padding: 0 14px;
+  height: 40px; font-size: 14px; font-weight: 610; border-radius: 24px;
+}
+.vf-preview svg { color: var(--red) }
+.sheet-volume { max-width: 610px }
+.vf-back-photo { display: flex; align-items: center; gap: 6px; height: 42px; color: #565458; font-size: 14px }
+.vf-stage {
+  position: relative; width: 100%; height: clamp(228px, calc(94dvh - 275px - env(safe-area-inset-bottom)), 74vh);
+  border-radius: 20px; overflow: hidden; isolation: isolate;
+  background: radial-gradient(ellipse at 46% 38%, #fff 0%, #f5f3f0 52%, #eae6e1 100%);
+}
+.vf-stage.grounded::before {
+  content: ''; position: absolute; left: 16%; right: 16%; bottom: 1%; height: 6%;
+  background: radial-gradient(ellipse, #533e292e, #533e2900 70%); pointer-events: none;
+}
+.vf-stage p { display: grid; justify-items: center; gap: 12px; color: #615a55; font-size: 14px; text-align: center; padding: 20px }
+.vf-stage p, .vf-volume-canvas { position: absolute; inset: 0; width: 100%; height: 100%; align-content: center }
+.vf-volume-canvas { touch-action: none; cursor: grab; outline-offset: -4px }
+.vf-volume-canvas:active { cursor: grabbing }
+.vf-degree, .vf-stage-zoom { position: absolute; background: #ffffffeb; box-shadow: 0 2px 12px #4e41301a }
+.vf-degree { top: 12px; left: 12px; padding: 6px 11px; font-size: 12px; font-variant-numeric: tabular-nums; border-radius: 18px; pointer-events: none }
+.vf-stage-zoom { top: 12px; right: 12px; border-radius: 22px; overflow: hidden }
+.vf-stage-zoom button { display: grid; place-items: center; width: 42px; height: 44px; outline-offset: -3px }
+.vf-stage-zoom button:disabled { opacity: .35 }
+.vf-stage-zoom button+button { border-top: 1px solid #29231c0d }
+.vf-stage-zoom svg { width: 18px; height: 18px }
+.vf-view-tools, .vf-angles, .vf-orbit { display: flex; align-items: center }
+.vf-view-tools { margin-top: 14px; gap: 10px; font-size: 14px }
+.vf-angles { flex: 1; border-radius: 15px; background: var(--panel); padding: 4px }
+.vf-angles button { flex: 1; height: 40px; border-radius: 12px; color: #686563 }
+.vf-angles button[aria-pressed=true] { background: white; font-weight: 600; box-shadow: 0 1px 5px #16161514; color: var(--ink) }
+.vf-orbit { width: 108px; height: 46px; justify-content: center; gap: 6px; background: var(--ink); color: white; border-radius: 24px }
+.vf-orbit[aria-pressed=true] { background: var(--red) }
+.vf-gesture, .vf-depth-note { text-align: center; line-height: 1.5 }
+.vf-gesture { font-size: 14px; margin-top: 14px }
+.vf-depth-note { margin: 4px auto 0; color: #6d6c70; font-size: 12px; max-width: 36em }
+@media(max-width:359px) {
+  .vf-view-tools { gap: 6px; font-size: 13px }
+  .vf-orbit { width: 92px }
+}
