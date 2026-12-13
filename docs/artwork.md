@@ -10,9 +10,11 @@ Use case: photorealistic-natural. A single high-end fashion brand casting PHOTO 
 
 Use case: product-mockup. A single beautiful studio e-commerce product photograph vertical 4:5 for a fashion app, no text. A vivid tomato vermilion RED, short fitted cable knit cardigan sweater made of soft fluffy wool. Round crew neck ribbing, petite tonal glossy red buttons down the front, full length sleeves angled gently down to either side, tasteful short waist length, narrow vertical fine braided pointelle knit texture, soft luxurious ribbed cuffs and hem. Closed and buttoned, 100% front-on invisible mannequin product photo, BOTH sleeves fully visible and symmetric. The red cardigan is alone, hovering just over a seamless light warm GREY studio background (#edebe8), gentle diffuse shadow beneath it and to its right. Make the front of the bright red knit very tactile three-dimensional with subtle natural garment folds and refined fabric details. Subject takes 84% of canvas width. Entire garment fully visible with generous even negative space surrounding it especially below the hem, garment centered a little above middle of frame. Clean modern Scandi fashion campaign photo realism. No hanger, no model, no human, no label text, no extra items, no pattern other than knit texture, no border, no logo, no UI.
 
-## [当前试穿示例](../public/images/preview.jpg)
+## [当前试穿示例](../public/images/tryon.jpg)
 
-应用使用上面的两张示例图、PAX 托管的 DeepSeek Flash 识图结果和单手叉腰姿势在本地渲染。测试用身高 166 cm、体重 56 kg、胸围 86 cm、腰围 66 cm、臀围 90 cm。
+使用上面两张示例图进行两图编辑，取景为半身，商品为上衣，姿势为保留原照。由本项目 Mac 端实际通过 Codex 生图，展示收到的真实输出。
+
+另一个[单手叉腰的全身示例](../public/images/tryon-pose.jpg)来自配对 REDMI 真机，走 PAX 素材检查和三图生成。已知输入为同一组虚构素材，补全的裤装和鞋子没有实物参考。
 
 ## [1.0 旧版示例，仅供存档](../public/images/example.webp)
 

@@ -1,29 +1,50 @@
-import { expect, test, type Page, type Route } from '@playwright/test'
+import { expect, test as base, type Page, type Request, type Route } from '@playwright/test'
 import { readFileSync } from 'node:fs'
+import type { Inspection } from '../src/generate'
 
 const measurements = { 身高: '168', 体重: '53.5', 胸围: '84', 腰围: '65', 臀围: '91' }
-const path = '/model/mobile/chat/completions'
-const endpoint = 'https://pax.azeapi.cn' + path
-const analysis = { text: JSON.stringify({
-  head: [255, 8, 750, 472], face: [320, 105, 680, 452], kind: 'top',
-  torso: [220, 145, 770, 655], sleeve: 'long', color: '#c42c30', skin: '#dfab91', bottom: '#65819d',
-}) }
+const statusPath = '/v1/status'
+const inspectPath = '/model/mobile/chat/completions'
+const editPath = '/v1/try-on'
+const output = readFileSync('docs/screens/home.jpg')
+const image = 'data:image/jpeg;base64,' + output.toString('base64')
 const button = (page: Page, name: string) => page.getByRole('button', { name, exact: true })
 const album = (page: Page) => page.getByRole('dialog').locator('input[type=file]:not([capture])')
+const paths = (calls: Request[]) => calls.map(req => new URL(req.url()).pathname)
+const bodyFor = (calls: Request[], path: string) => calls.find(req => new URL(req.url()).pathname === path)!.postDataJSON()
+
+type API = { ready: boolean; inspection: Inspection; calls: Request[] }
+
+const test = base.extend<{ api: API }>({
+  api: async ({ context, baseURL, page }, use) => {
+    const api: API = { ready: true, inspection: { kind: 'top', framing: 'upper', issue: null }, calls: [] }
+    const origin = new URL(baseURL!).origin
+    page.on('request', req => { if (req.method() === 'POST') api.calls.push(req) })
+    // Only same-origin static GETs are allowed through. Never reach a live proxy or image editor.
+    await context.route(/^https?:/, route => {
+      const req = route.request()
+      const url = new URL(req.url())
+      if (url.origin !== origin) return route.abort()
+      if (req.method() === 'POST') {
+        switch (url.pathname) {
+          case statusPath: return route.fulfill({ json: { ready: api.ready } })
+          case inspectPath: return route.fulfill({ json: { text: JSON.stringify(api.inspection) } })
+          case editPath: return route.fulfill({ json: { image } })
+        }
+      }
+      if (req.method() !== 'GET' || /^\/(v1|model)\//.test(url.pathname)) return route.abort()
+      return route.continue()
+    })
+    await use(api)
+  },
+})
 
 test.use({ serviceWorkers: 'block' })
-
-test.beforeEach(async ({ context, baseURL, page }) => {
-  // All photo analysis replies are mocked locally, including network failures.
-  const origin = new URL(baseURL!).origin
-  await context.route(url => /^https?:$/.test(url.protocol), route => {
-    const req = route.request()
-    const url = new URL(req.url())
-    if (req.method() !== 'GET' || url.origin !== origin || url.pathname === path) return route.abort()
-    return route.continue()
-  })
+test.beforeEach(async ({ page, api }) => {
   await page.goto('/')
   await expect(button(page, '生成试穿图')).toBeVisible()
+  await expect.poll(() => paths(api.calls)).toEqual([statusPath])
+  expect(api.calls[0].postDataJSON()).toEqual({})
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true)
 })
 
@@ -48,7 +69,12 @@ async function uploadPhotos(page: Page) {
     await button(page, '使用照片').click()
     await expect(dialog).toHaveCount(0)
   }
-  await button(page, '回眸').click()
+}
+
+async function prepare(page: Page) {
+  await button(page, '设置').click()
+  await fillProfile(page)
+  await uploadPhotos(page)
 }
 
 async function start(page: Page) {
@@ -57,35 +83,11 @@ async function start(page: Page) {
 }
 
 async function retry(page: Page) {
-  await expect(page.getByRole('alert')).toBeVisible()
+  await expect(page.getByRole('dialog').getByRole('alert')).toBeVisible()
   await expect(page.getByRole('dialog')).not.toContainText(/API Key|密钥|模型设置|Gemini|Seedream/i)
   await button(page, '重新试穿').click()
   await button(page, '确认生成').click()
   await expect(button(page, '保存图片')).toBeVisible()
-}
-
-// The analysis response has no output image. Inspect the final JPEG rendered on-device.
-async function inspectResult(page: Page, inputs: string[]) {
-  const image = page.getByRole('dialog').locator('.result img')
-  const result = (await image.getAttribute('src'))!
-  expect(result).toMatch(/^data:image\/jpeg;base64,\/9j\//)
-  expect(inputs.includes(result)).toBe(false)
-  const redFraction = await image.evaluate(async (img: HTMLImageElement) => {
-    await img.decode()
-    const canvas = document.createElement('canvas')
-    canvas.width = 96
-    canvas.height = 128
-    const ctx = canvas.getContext('2d')!
-    ctx.drawImage(img, 0, 0, canvas.width, canvas.height)
-    const { data } = ctx.getImageData(0, 0, canvas.width, canvas.height)
-    let red = 0
-    for (let i = 0; i < data.length; i += 4) {
-      if (Math.hypot(data[i] - 196, data[i + 1] - 44, data[i + 2] - 48) < 85) red++
-    }
-    return red * 4 / data.length
-  })
-  expect(redFraction).toBeGreaterThan(0.01)
-  return result
 }
 
 test('从旧版升级时保留五项身材数据并移除旧模型配置', async ({ page }) => {
@@ -105,11 +107,7 @@ test('从旧版升级时保留五项身材数据并移除旧模型配置', async
   expect(await page.evaluate(() => sessionStorage.getItem('vf.key'))).toBeNull()
 })
 
-test('身材信息缺失或越界时无法保存，也不会发起生成', async ({ page }) => {
-  const attempts: string[] = []
-  page.on('request', request => {
-    if (request.method() === 'POST') attempts.push(request.url())
-  })
+test('身材信息缺失或越界时无法保存，也不会发起生成', async ({ page, api }) => {
   await button(page, '生成试穿图').click()
   const dialog = page.getByRole('dialog')
   await expect(dialog).toBeVisible()
@@ -125,7 +123,7 @@ test('身材信息缺失或越界时无法保存，也不会发起生成', async
   await button(page, '保存设置').click()
   await expect(dialog.getByRole('alert')).toContainText('体重需为')
   expect(await page.evaluate(() => localStorage.getItem('vf.preferences'))).toBeNull()
-  expect(attempts).toEqual([])
+  expect(paths(api.calls)).toEqual([statusPath])
 })
 
 test('损坏的自拍文件可在原弹窗内重新选择', async ({ page }) => {
@@ -137,109 +135,187 @@ test('损坏的自拍文件可在原弹窗内重新选择', async ({ page }) => 
   await expect(page.getByRole('dialog')).toHaveCount(0)
 })
 
-test('上传、选择姿势、确认生成、下载和重新打开本机试穿记录', async ({ page, baseURL }) => {
-  const requests: Route[] = []
-  await page.route('**' + path, async route => {
-    requests.push(route)
-    await route.fulfill({ json: analysis })
-  })
-
+test('上传、选姿势、确认、对比、下载和重新打开本机记录', async ({ page, api, baseURL }) => {
   await button(page, '生成试穿图').click()
   await fillProfile(page)
   await page.reload()
   await uploadPhotos(page)
+  await button(page, '回眸').click()
   const photos = await page.locator('.photos .supplied').evaluateAll(nodes => nodes.map(img => img.getAttribute('src')!))
+  expect(photos).toHaveLength(2)
   await button(page, '生成试穿图').click()
   const dialog = page.getByRole('dialog')
   await expect(button(page, '确认生成')).toBeVisible()
   await expect(dialog).not.toContainText(/API Key|密钥|模型设置|Gemini|Seedream/i)
-  expect(requests).toHaveLength(0)
+  expect(paths(api.calls)).toEqual([statusPath, statusPath])
   await button(page, '确认生成').click()
-  await expect(dialog).toContainText('试穿效果')
   await expect(button(page, '保存图片')).toBeVisible()
-  expect(requests).toHaveLength(1)
-  const req = requests[0].request()
-  expect(req.url()).toBe(new URL(path, baseURL).href)
-  expect(req.method()).toBe('POST')
-  expect(req.headers()).not.toHaveProperty('authorization')
-  const { model, stream, deviceId, messages } = req.postDataJSON()
-  expect(model).toBe('deepseek-flash')
-  expect(stream).toBe(false)
-  expect(deviceId).toMatch(/^[a-f0-9]{64}$/)
-  expect(messages[0].role).toBe('user')
-  const { content } = messages[0]
+  expect(paths(api.calls)).toEqual([statusPath, statusPath, statusPath, inspectPath, editPath])
+  for (const req of api.calls) {
+    expect(new URL(req.url()).origin).toBe(new URL(baseURL!).origin)
+    expect(req.headers()).not.toHaveProperty('authorization')
+    if (new URL(req.url()).pathname === statusPath) expect(req.postDataJSON()).toEqual({})
+  }
+
+  const analysis = bodyFor(api.calls, inspectPath)
+  expect(analysis.model).toBe('deepseek-flash')
+  expect(analysis.stream).toBe(false)
+  expect(analysis.deviceId).toMatch(/^[a-f0-9]{64}$/)
+  expect(analysis.messages[0].role).toBe('user')
+  const { content } = analysis.messages[0]
   expect(content).toHaveLength(3)
   expect(content[0].type).toBe('text')
   expect(content[0].text).toContain('回眸')
-  // The five measurements are used only by the local renderer.
-  const payload = JSON.stringify(req.postDataJSON(), (k, v) => ['deviceId', 'url'].includes(k) ? undefined : v)
-  expect(payload).not.toMatch(/身高|体重|胸围|腰围|臀围|(?<![\d.])(168|53\.5|84|65|91)(?![\d.])/)
+  const text = JSON.stringify(analysis, (k, v) => ['deviceId', 'url'].includes(k) ? undefined : v)
+  expect(text).not.toMatch(/身高|体重|胸围|腰围|臀围|(?<![\d.])(168|53\.5|84|65|91)(?![\d.])/)
   const refs = [content[1], content[2]].map(item => {
     expect(item.type).toBe('image_url')
     expect(item.image_url.url).toMatch(/^data:image\/jpeg;base64,\/9j\//)
     return item.image_url.url
   })
   expect(new Set(refs).size).toBe(2)
-  const result = await inspectResult(page, [...photos, ...refs])
+  const maxDimensions = await page.evaluate(async (urls: string[]) => Promise.all(urls.map(async url => {
+    const img = new Image()
+    img.src = url
+    await img.decode()
+    return Math.max(img.naturalWidth, img.naturalHeight)
+  })), refs)
+  expect(Math.max(...maxDimensions)).toBeLessThanOrEqual(768)
 
+  const edit = bodyFor(api.calls, editPath)
+  expect(Object.keys(edit).sort()).toEqual(['framing', 'garment', 'kind', 'poseId', 'poseImage', 'selfie', 'shape'])
+  expect(edit.poseId).toBe('full_single_P017')
+  expect(edit.poseImage).toMatch(/^data:image\/(jpeg|png|webp);base64,/)
+  expect(edit.kind).toBe('top')
+  expect(edit.framing).toBe('upper')
+  expect(edit.shape).toEqual({ build: 'light', waist: 'defined', balance: 'lower' })
+  expect(edit.selfie === photos[0] && edit.garment === photos[1]).toBe(true)
+
+  const result = dialog.locator('.result img')
+  for (const [tab, src] of [['AI 试穿', image], ['原照', photos[0]], ['商品图', photos[1]], ['AI 试穿', image]]) {
+    await button(page, tab).click()
+    await expect(button(page, tab)).toHaveAttribute('aria-pressed', 'true')
+    expect((await result.getAttribute('src')) === src).toBe(true)
+  }
+  await button(page, '放大图片').click()
+  await button(page, '缩小图片').click()
   const downloading = page.waitForEvent('download')
   await button(page, '保存图片').click()
   const download = await downloading
   expect(download.suggestedFilename()).toMatch(/\.jpe?g$/)
-  expect(readFileSync(await download.path()).equals(Buffer.from(result.split(',')[1], 'base64'))).toBe(true)
+  expect(readFileSync(await download.path()).equals(output)).toBe(true)
+  await button(page, '换件衣服').click()
+  await expect(album(page)).toHaveCount(1)
   await button(page, '关闭').click()
+  await expect(button(page, '更换自拍')).toBeVisible()
   await page.reload()
   await button(page, '试穿记录').click()
-  await expect(dialog.locator('img[src^="data:image/jpeg"]')).toHaveCount(1)
+  await expect(dialog.locator('.looks img')).toHaveCount(1)
   await expect(dialog).toContainText('回眸')
-  expect((await dialog.locator('.looks img').getAttribute('src')) === result).toBe(true)
+  expect((await dialog.locator('.looks img').getAttribute('src')) === image).toBe(true)
+  await dialog.locator('.looks button').click()
+  await expect(button(page, '保存图片')).toBeVisible()
+  await expect(button(page, '原照')).toHaveCount(0)
+  await expect(button(page, '商品图')).toHaveCount(0)
+  expect((await result.getAttribute('src')) === image).toBe(true)
 })
 
-test('浏览器取消会中止上传，服务报错后可重试', async ({ page }) => {
-  const requests: Route[] = []
-  await page.route('**' + path, async route => {
-    requests.push(route)
-    if (requests.length === 1) return // Hold until the user cancels.
-    if (requests.length === 2) return route.fulfill({ status: 503, json: { error: 'unavailable' } })
-    return route.fulfill({ json: analysis })
-  })
+test('手动刷新连接只发送空的状态请求', async ({ page, api }) => {
+  api.ready = false
+  await page.reload()
+  await expect.poll(() => paths(api.calls)).toEqual([statusPath, statusPath])
+  api.ready = true
+  await page.getByRole('button', { name: /刷新|重新连接|重试|重新检测/ }).first().click()
+  await expect.poll(() => paths(api.calls)).toEqual([statusPath, statusPath, statusPath])
+  for (const request of api.calls) expect(request.postDataJSON()).toEqual({})
+})
 
-  await button(page, '设置').click()
-  await fillProfile(page)
-  await uploadPhotos(page)
+test('编辑服务断开时不发照片，恢复后可以重试', async ({ page, api }) => {
+  await prepare(page)
+  api.ready = false
   await start(page)
-  await expect.poll(() => requests.length).toBe(1)
-  const aborted = page.waitForEvent('requestfailed', req => new URL(req.url()).pathname === path)
+  await expect(page.getByRole('dialog').getByRole('alert')).toBeVisible()
+  expect(paths(api.calls)).toEqual([statusPath, statusPath])
+  api.ready = true
+  await retry(page)
+  const body = bodyFor(api.calls, editPath)
+  expect(body.poseId).toBe('original')
+  expect(body).not.toHaveProperty('poseImage')
+})
+
+test('自拍明显多人时停止，编辑服务没有收到图片', async ({ page, api }) => {
+  api.inspection.issue = 'multiple'
+  await prepare(page)
+  await start(page)
+  await expect(page.getByRole('dialog').getByRole('alert')).toBeVisible()
+  expect(paths(api.calls)).toEqual([statusPath, statusPath, inspectPath])
+  await expect(button(page, '继续生成')).toHaveCount(0)
+})
+
+test('清晰脸部近照可更换，半身照试下装需再次确认', async ({ page, api }) => {
+  await prepare(page)
+  api.inspection.framing = 'face'
+  await start(page)
+  await expect(button(page, '继续生成')).toBeVisible()
+  expect(paths(api.calls)).not.toContain(editPath)
+  await page.getByRole('dialog').getByRole('button', {name:'更换自拍', exact:true}).click()
+  await album(page).setInputFiles('public/images/selfie.webp')
+  await button(page, '使用照片').click()
+  api.inspection = { kind: 'pants', framing: 'upper', issue: null }
+  await start(page)
+  await expect(button(page, '继续生成')).toBeVisible()
+  expect(paths(api.calls)).not.toContain(editPath)
+  await button(page, '继续生成').click()
+  await expect(button(page, '保存图片')).toBeVisible()
+  expect(bodyFor(api.calls, editPath).kind).toBe('pants')
+  expect(paths(api.calls).filter(path => path === editPath)).toHaveLength(1)
+})
+
+test('浏览器取消会中止编辑，超时可重试', async ({ page, api }) => {
+  const edits: Route[] = []
+  await page.route('**' + editPath, route => {
+    edits.push(route)
+    if (edits.length === 1) return // Hold until the user cancels.
+    if (edits.length === 2) return route.fulfill({ status: 504, json: { error: 'unavailable' } })
+    return route.fulfill({ json: { image } })
+  })
+  await prepare(page)
+  await start(page)
+  await expect.poll(() => edits.length).toBe(1)
+  const aborted = page.waitForEvent('requestfailed', req => new URL(req.url()).pathname === editPath)
   await button(page, '取消生成').click()
   await aborted
-  await requests[0].abort()
+  await edits[0].abort()
   await expect(page.getByRole('dialog')).toHaveCount(0)
   await start(page)
+  await expect(page.getByRole('dialog').getByRole('alert')).toContainText('超时')
   await retry(page)
-  expect(requests).toHaveLength(3)
-  expect(new Set(requests.map(route => route.request().postDataJSON().deviceId)).size).toBe(1)
+  expect(edits).toHaveLength(3)
+  const inspections = api.calls.filter(req => new URL(req.url()).pathname === inspectPath)
+  expect(new Set(inspections.map(req => req.postDataJSON().deviceId)).size).toBe(1)
 })
 
 test('完整姿势库可分类、搜索，并能把非常用姿势带回首页', async ({ page }) => {
+  await expect(button(page, '原姿势')).toHaveAttribute('aria-pressed', 'true')
   await button(page, '全部姿势').click()
   const dialog = page.getByRole('dialog')
-  await expect(dialog.locator('.pose')).toHaveCount(98)
+  await expect(dialog.locator('.pose:not([aria-label="原姿势"])')).toHaveCount(98)
   const categoriesFit = await dialog.locator('.categories button').evaluateAll(items =>
     items.every(item => item.scrollWidth <= item.clientWidth))
   expect(categoriesFit).toBe(true)
   await dialog.getByRole('button', { name: '站姿', exact: true }).click()
-  await expect(dialog.locator('.pose')).toHaveCount(14)
+  await expect(dialog.locator('.pose:not([aria-label="原姿势"])')).toHaveCount(14)
   await dialog.getByLabel('搜索姿势').fill('比心')
   await expect(dialog.getByText('此分类下没有匹配的姿势')).toBeVisible()
   await dialog.getByRole('button', { name: '全部', exact: true }).click()
   await button(page, '胸前双手比心').click()
   await expect(button(page, '胸前双手比心')).toHaveAttribute('aria-pressed', 'true')
-  await expect(page.locator('.strip .sketch')).toHaveJSProperty('complete', true)
+  await expect(button(page, '胸前双手比心').locator('img')).toHaveJSProperty('complete', true)
+  await button(page, '原姿势').click()
+  await expect(button(page, '原姿势')).toHaveAttribute('aria-pressed', 'true')
 })
 
-test('商品截图可裁剪并移除，确认前不会发送照片', async ({ page }) => {
-  const requests: string[] = []
-  page.on('request', req => { if (req.method() === 'POST') requests.push(req.url()) })
+test('商品截图可裁剪并移除，确认前不会发送照片', async ({ page, api }) => {
   await button(page, '设置').click()
   await fillProfile(page)
   await button(page, '生成试穿图').click()
@@ -262,39 +338,46 @@ test('商品截图可裁剪并移除，确认前不会发送照片', async ({ pa
   await button(page, '关闭').click()
   await button(page, '移除服装').click()
   await expect(button(page, '上传服装')).toBeVisible()
-  expect(requests).toEqual([])
+  expect(paths(api.calls)).toEqual([statusPath])
 })
 
-test('模拟 Android 接口时可取消请求、重试、保存至相册及删除记录', async ({ page }) => {
-  await page.addInitScript(({ endpoint, analysis }) => {
+test('Android 模拟接口支持取消、重试、分段返回、保存至相册及删除记录', async ({ page }) => {
+  await page.addInitScript(({ image, statusPath, inspectPath, editPath }) => {
+    const local = 'https://127.0.0.1:43991'
     let attempt = 0
+    let active = ''
     window.VFNative = {
       post(id, url, headers, body) {
-        const { deviceId, model, messages, stream } = JSON.parse(body)
-        const content = messages[0].content
+        const request = JSON.parse(body)
+        if (Object.keys(JSON.parse(headers)).some(h => /authorization|key/i.test(h))) return window.vfReply(id, 400, '')
+        if (url === local + statusPath && body === '{}') return window.vfReply(id, 200, '{"ready":true}')
+        if (url === 'https://pax.azeapi.cn' + inspectPath && request.model === 'deepseek-flash'
+          && request.stream === false && /^[a-f0-9]{64}$/.test(request.deviceId) && request.messages[0].content.length === 3) {
+          const text = JSON.stringify({ kind: 'top', framing: 'upper', issue: null })
+          return window.vfReply(id, 200, JSON.stringify({ text }))
+        }
+        if (url !== local + editPath || request.poseId !== 'original' || request.poseImage || request.profile
+          || !request.shape || !request.selfie || !request.garment) return window.vfReply(id, 400, '')
         document.body.dataset.attempt = String(++attempt)
-        if (url !== endpoint || model !== 'deepseek-flash' || stream !== false || !/^[0-9a-f]{64}$/.test(deviceId)
-          || Object.keys(JSON.parse(headers)).some(h => /authorization|key/i.test(h))
-          || content.length !== 3 || content[0].type !== 'text'
-          || !content[1].image_url.url.startsWith('data:image/jpeg;') || !content[2].image_url.url.startsWith('data:image/jpeg;')) {
-          window.vfReply(id, 400, '')
-        } else if (attempt === 2) window.vfReply(id, 503, '{}')
-        else if (attempt === 3) window.vfReply(id, 200, JSON.stringify(analysis))
+        active = id
+        if (attempt === 1) return
+        if (attempt === 2) return window.vfReply(id, 503, '{}')
+        const data = JSON.stringify({ image })
+        window.vfReply(id, 200, data.slice(0, 40_000), true)
+        window.vfReply(id, 200, data.slice(40_000, 100_000), true)
+        window.vfReply(id, 200, data.slice(100_000), false)
       },
       cancel(id) {
-        document.body.dataset.cancel = id
+        if (id === active) document.body.dataset.cancel = id
         window.vfReply(id, 0, '已取消')
       },
       save(id, data) {
-        const saved = data.startsWith('data:image/jpeg;base64,/9j/') && data === document.querySelector<HTMLImageElement>('.result img')?.src
-        window.vfReply(id, saved ? 200 : 0, '')
+        window.vfReply(id, data === image ? 200 : 0, '')
       },
     }
-  }, { endpoint, analysis })
+  }, { image, statusPath, inspectPath, editPath })
   await page.reload()
-  await button(page, '设置').click()
-  await fillProfile(page)
-  await uploadPhotos(page)
+  await prepare(page)
   await start(page)
   await expect(page.locator('body')).toHaveAttribute('data-attempt', '1')
   await button(page, '取消生成').click()
@@ -303,7 +386,7 @@ test('模拟 Android 接口时可取消请求、重试、保存至相册及删�
   await retry(page)
   await expect(page.locator('body')).toHaveAttribute('data-attempt', '3')
   await button(page, '保存图片').click()
-  await expect(page.getByRole('status')).toContainText('已保存到相册')
+  await expect(page.getByRole('dialog').getByRole('status')).toContainText('已保存到相册')
   await button(page, '删除').click()
   await button(page, '确认删除').click()
   await expect(page.getByText('还没有试穿记录')).toBeVisible()

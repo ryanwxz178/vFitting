@@ -240,19 +240,6 @@ function poseFor(id) {
   return {s:[50,31], h:[50,75], behind:[], frontLegs:false, back:false, upper, a:6, ...p}
 }
 
-// Full-body coordinates for the local renderer. Keep the gesture thumbnails
-// cropped as originally drawn, but give them a neutral stance for try-on.
-export function rig(id) {
-  const {s,h,arms,legs=straight,behind,frontLegs,back,upper,a} = poseFor(id)
-  return {
-    s, h,
-    arms: arms.map(coords => coords.slice(0,4)),
-    hands: arms.map(([, , , , gesture = '', angle = 0]) => [gesture, angle]),
-    legs: legs.map(([x,y,u,v,direction=1,angle=0]) => [x,y,u,v,direction,angle]),
-    behind, frontLegs, back, upper, a,
-  }
-}
-
 export function illustrate(id) {
   const p = poseFor(id)
   return '<svg xmlns="http://www.w3.org/2000/svg" width="768" height="1024" viewBox="' + bounds(p)

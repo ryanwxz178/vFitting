@@ -2,11 +2,10 @@ import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { createRoot } from 'react-dom/client'
 import {
   ArrowLeft, ChevronRight, CircleAlert, Eye, History as Clock, LoaderCircle, Plus,
-  RefreshCw, Settings as Gear, ShieldCheck, Sparkles, X,
+  RefreshCw, Settings as Gear, ShieldCheck, Sparkles, X, ScanLine, Check, Cable,
 } from 'lucide-react'
 import { type Slot, loadImage, jpeg, full } from './photos'
-import { analyze } from './generate'
-import { renderLook } from './render'
+import { inspect, checkService, edit, type Inspection } from './generate'
 import { PhotoPicker } from './PhotoPicker'
 import { Preferences } from './Settings'
 import { PoseArt, PoseChoices, PoseLibrary, highlights, shortName, type Pose } from './Poses'
@@ -19,6 +18,7 @@ import './style.css'
 const titles = {
   selfie: '上传自拍', garment: '上传服装', example: '试穿示例', poses: '全部姿势', settings: '设置',
   history: '试穿记录', result: '试穿效果', confirm: '确认试穿', progress: '正在生成试穿图', failed: '生成失败', privacy: '照片和数据',
+  advice: '照片取景建议', connection: '连接试穿服务',
 }
 type Panel = keyof typeof titles
 const slots: Slot[] = ['selfie', 'garment']
@@ -64,6 +64,32 @@ function Tape() {
   </svg>
 }
 
+const stages = ['连接试穿服务', '检查人物和商品图', '生成写实试穿照', '检查并保存照片'] as const
+const issues = {
+  multiple: '照片里有多个人。请裁剪到只剩下你自己，或更换单人照。',
+  selfie: '看不清五官。请用清晰的正面照，避免逆光、遮脸或裁掉头顶。',
+  garment: '无法确认要试穿的衣服。请裁掉店铺界面，完整保留一件商品。',
+  blocked: '人物或服装被大面积遮挡。请换一张五官和衣服轮廓清楚的照片。',
+}
+type Service = 'connecting' | 'ready' | 'offline'
+const statusText = {connecting:'检查连接', ready:'Mac 已连接', offline:'连接 Mac'}
+
+function Progress({ stage, cancel }: {stage:number; cancel:()=>void}) {
+  const [seconds, update] = useState(0)
+  useEffect(() => {
+    const start = Date.now()
+    const timer = setInterval(() => update(Math.floor((Date.now() - start) / 1000)), 1000)
+    return () => clearInterval(timer)
+  }, [])
+  return <div className="progress-body">
+    <ol>{stages.map((name,i) => <li key={name} className={i < stage ? 'done' : i === stage ? 'current' : ''}>
+      {i < stage ? <Check size={18}/> : i === stage ? <LoaderCircle className="spin" size={18}/> : <span/>}{name}
+    </li>)}</ol>
+    <p className="sub" role="status">已用时 {seconds} 秒。生成通常需要几分钟，请保持手机与 Mac 连接并停留在本页。</p>
+    <button className="secondary" onClick={cancel}>取消生成</button>
+  </div>
+}
+
 function FittingRoom() {
   const [profile, setProfile] = useState(readPreferences)
   const complete = validProfile(profile)
@@ -77,16 +103,43 @@ function FittingRoom() {
   const [saved, setSaved] = useState(false)
   const [error, setError] = useState('')
   const [notice, notify] = useState('')
+  const [service, setService] = useState<Service>('connecting')
+  const [stage, setStage] = useState(0)
+  const [warning, warn] = useState<Inspection>()
+  const [fix, suggest] = useState<Slot>()
   const task = useRef<AbortController | null>(null)
+  const probe = useRef<AbortController | null>(null)
   const strip = useRef<HTMLDivElement>(null)
+  const poseName = selected ? shortName(selected) : '原姿势'
+
+  function connect() {
+    if (task.current) return
+    probe.current?.abort()
+    const check = new AbortController()
+    probe.current = check
+    setService('connecting')
+    const timer = setTimeout(() => check.abort(), 6000)
+    checkService(post, check.signal).then(() => {
+      if (probe.current === check) setService('ready')
+    }).catch(() => {
+      if (probe.current === check) setService('offline')
+    }).finally(() => clearTimeout(timer))
+  }
 
   useEffect(() => {
     fetch('/poses/index.json').then(r => r.json()).then((data: Pose[]) => {
       const ordered = [...highlights.map(id => data.find(p => p.id === id)!), ...data.filter(p => !highlights.includes(p.id))]
       if (ordered.some(p => !p)) throw new Error()
       setPoses(ordered)
-      setSelected(ordered[0])
     }).catch(() => setLoadError(true))
+    connect()
+    const resume = () => { if (!document.hidden) connect() }
+    document.addEventListener('visibilitychange',resume)
+    return () => {
+      document.removeEventListener('visibilitychange',resume)
+      probe.current?.abort()
+      task.current?.abort()
+    }
   }, [])
 
   useEffect(() => {
@@ -108,44 +161,66 @@ function FittingRoom() {
     return () => { delete window.vfBack }
   })
 
-  function openSettings() {
-    show('settings')
-  }
-
   function prepare() {
-    if (!complete) return openSettings()
+    if (!complete) return show('settings')
     if (!photos.selfie) return show('selfie')
     if (!photos.garment) return show('garment')
-    if (!selected) return notify('请先选择姿势')
     show('confirm')
   }
 
-  async function run() {
-    if (task.current || !selected || !complete) return
+  async function run(agreed?: Inspection) {
+    if (task.current || !complete) return
+    probe.current?.abort()
+    probe.current = null
     const job = new AbortController()
+    const {signal} = job
     task.current = job
+    setStage(0)
     show('progress')
-    const timer = setTimeout(() => job.abort(new DOMException('超时', 'TimeoutError')), 210000)
+    suggest(undefined)
+    const timer = setTimeout(() => job.abort(new DOMException('超时', 'TimeoutError')), 810000)
     try {
+      try {
+        await checkService(post, signal)
+        setService('ready')
+      } catch (e) {
+        if (!signal.aborted) setService('offline')
+        throw e
+      }
+      setStage(1)
       const [selfie, garment] = await Promise.all([loadImage(photos.selfie), loadImage(photos.garment)])
-      const layout = await analyze({
-        deviceId: installId(), profile, poseName: selected.name,
+      const report = agreed || await inspect({
+        deviceId: installId(), profile, poseName,
         selfie: jpeg(selfie, full, 768, .85), garment: jpeg(garment, full, 768, .85),
-      }, post, job.signal)
-      const image = renderLook(selfie, garment, layout, profile, selected.id)
-      await loadImage(image)
-      if (job.signal.aborted) throw job.signal.reason
-      const item = {id: Date.now(), image, pose: shortName(selected)}
+      }, post, signal)
+      if (report.issue) {
+        suggest(report.issue === 'garment' ? 'garment' : report.issue === 'blocked' ? undefined : 'selfie')
+        throw new Error(issues[report.issue])
+      }
+      const {kind,framing} = report
+      if (!agreed && (framing === 'face' || (framing === 'upper' && ['pants','dress','skirt','outfit'].includes(kind)))) {
+        warn(report)
+        show('advice')
+        return
+      }
+      setStage(2)
+      const poseImage = selected ? jpeg(await loadImage(selected.reference),full,1024,.94) : undefined
+      const image = await edit({profile, ...photos, kind, framing, poseId:selected?.id ?? 'original',poseImage}, post, signal)
+      setStage(3)
+      const check = await loadImage(image)
+      if (Math.min(check.naturalWidth,check.naturalHeight) < 512) throw new Error('返回的图片分辨率过低，请重试')
+      if (signal.aborted) throw signal.reason
+      const item: Look = {id: Date.now(), image, pose: poseName, version:2}
       setLook(item)
       setInHistory(false)
       setSaved(await addLook(item).then(() => true).catch(() => false))
       show('result')
     } catch (e) {
-      if (job.signal.aborted && job.signal.reason?.name !== 'TimeoutError') {
+      if (signal.aborted && signal.reason?.name !== 'TimeoutError') {
         show(undefined)
         notify('已取消生成')
       } else {
-        setError(job.signal.aborted ? '生成超时，请稍后再试' : (e as Error).message)
+        setError(signal.aborted ? '生成超时，请稍后再试' : (e as Error).message)
         show('failed')
       }
     } finally {
@@ -154,7 +229,7 @@ function FittingRoom() {
     }
   }
 
-  const featured = poses.slice(0, 8)
+  const featured = poses.slice(0, 7)
   if (selected && !featured.includes(selected)) featured.splice(0, 1, selected)
   return <>
     <header className="masthead">
@@ -162,32 +237,40 @@ function FittingRoom() {
         <h1><img src="/mark.svg" alt=""/>vFitting</h1>
         <nav>
           <button aria-label="试穿记录" onClick={() => show('history')}><Clock/><span>试穿记录</span></button>
-          <button aria-label="设置" onClick={() => openSettings()}><Gear/><span>设置</span></button>
+          <button aria-label="设置" onClick={() => show('settings')}><Gear/><span>设置</span></button>
         </nav>
       </div>
     </header>
     <main>
       <section className="material">
         <div className="heading">
-          <h2>上传照片</h2>
+          <h2>试穿照片</h2>
           <button onClick={() => show('example')}><Eye size={17}/>查看示例</button>
         </div>
         <div className="photos">
           {slots.map(slot => <PhotoTile key={slot} slot={slot} photo={photos[slot]} select={() => show(slot)} clear={() => setPhotos({...photos, [slot]: ''})}/>)}
           <span className="join"><Plus size={19} strokeWidth={2.5}/></span>
         </div>
+        <p className="selection-tip">{!photos.selfie ? '建议用正面半身或全身照，双手别挡住衣服。' : !photos.garment ? '选一件衣服，裁掉商品页的价格和文字。' : '换衣服可以沿用这张人像，点照片即可更换。'}</p>
       </section>
       <section className="poses">
         <div className="heading">
-          <h2>选择姿势</h2>
-          <button onClick={() => show('poses')}>全部姿势<ChevronRight size={16}/></button>
+          <h2>试穿姿势</h2>
+          {!loadError && <button onClick={() => show('poses')}>全部姿势<ChevronRight size={16}/></button>}
         </div>
-        {loadError ? <button className="secondary" onClick={() => location.reload()}>姿势加载失败，点此重试</button> :
-          <div className="strip" ref={strip}>
-            <PoseChoices poses={featured} selected={selected} choose={setSelected}/>
-          </div>}
+        <div className="strip" ref={strip}>
+          <button type="button" aria-label="原姿势" className="pose original" aria-pressed={!selected} onClick={() => setSelected(undefined)}>
+            <span className="drawing">
+              {photos.selfie ? <img src={photos.selfie} alt=""/> : <ScanLine size={33} strokeWidth={1.6}/>}
+              {!selected && <span className="picked"><Check size={12} strokeWidth={3}/></span>}
+            </span>
+            <span className="caption">原姿势</span>
+          </button>
+          <PoseChoices poses={featured} selected={selected} choose={setSelected}/>
+        </div>
+        {loadError && <p className="selection-tip">姿势库加载失败，仍可保留原姿势试穿。</p>}
       </section>
-      <button className="profile" onClick={() => openSettings()}>
+      <button className="profile" onClick={() => show('settings')}>
         <span className="tape-wrap"><Tape/></span>
         <span className="profile-meta">
           <strong>身材数据</strong>
@@ -197,7 +280,10 @@ function FittingRoom() {
       </button>
       <div className="generate">
         <button className="primary" onClick={prepare}><Sparkles size={21}/>生成试穿图</button>
-        <button className="privacy" onClick={() => show('privacy')}><ShieldCheck size={14}/>身材数据仅在本机使用</button>
+        <div className="service-line">
+          <button aria-label={statusText[service] + '，刷新服务状态'} className={'connection ' + service} onClick={() => { show('connection'); connect() }}><i/>{statusText[service]}</button>
+          <button className="privacy" onClick={() => show('privacy')}><ShieldCheck size={14}/>照片和数据</button>
+        </div>
       </div>
     </main>
     {notice && !panel && <div className="toast" role="status">{notice}</div>}
@@ -207,11 +293,7 @@ function FittingRoom() {
         setPhotos({...photos, [panel]: image})
         close()
       }}/>}
-      {panel === 'example' && <>
-        <img className="example" src="/images/preview.jpg" alt="示例模特穿红色针织衫，单手叉腰"/>
-        <p className="sub">示例自拍搭配红色针织衫，姿势为单手叉腰。请上传自己的照片和商品图，生成你的试穿拼贴图。</p>
-        <button className="primary" onClick={close}>知道了</button>
-      </>}
+      {panel === 'example' && <Example/>}
       {panel === 'settings' && <Preferences saved={profile} onSave={profile => {
         setProfile(profile)
         close()
@@ -222,31 +304,46 @@ function FittingRoom() {
         close()
         requestAnimationFrame(() => strip.current?.querySelector('[aria-pressed=true]')?.scrollIntoView({block: 'nearest', inline: 'center'}))
       }}/>}
+      {panel === 'connection' && <>
+        <h3 className="status-title"><Cable size={21}/>{service === 'offline' ? '未连接到 Mac' : statusText[service]}</h3>
+        <p className="sub">个人试用版需要通过 USB 连接已配对的 Mac。请保持电脑唤醒、试穿服务运行，并让两台设备都能联网。</p>
+        <p className="note">重新插线后，在 Mac 项目目录运行 npm run usb 恢复连接。服务关闭时先运行 npm run studio。</p>
+        <button className="primary" disabled={service === 'connecting'} onClick={connect}>重新检查连接</button>
+      </>}
       {panel === 'privacy' && <div className="help">
         <h3>保存在本机</h3>
         <p>自拍和商品图仅在本次打开期间使用。身材数据和最近 12 张试穿图保留在本机，可分别在设置和试穿记录中删除。</p>
-        <h3>照片分析</h3>
-        <p>确认后，两张压缩图和姿势名称会经 PAX 发送给 DeepSeek，识别人像和服装。PAX 使用随机生成的应用标识管理用量。手机根据识别结果和本地身材数据合成拼贴图。请只上传有权使用的照片。</p>
+        <h3>确认后才发送照片</h3>
+        <p>PAX 的 DeepSeek 接收两张缩略图和姿势名称，检查取景和商品。随机应用标识用于管理额度。</p>
+        <p>配对的 Mac 将两张处理后的照片、可选的姿势示意图和大致体型比例交给 OpenAI 的 Codex 生成试穿照。五项原始数值不上传。生成会使用 Mac 账号额度，电脑上的 Codex 也可能保留成图。</p>
+        <p>请只上传有权使用的照片。商品截图建议裁掉地址、订单号和其他个人信息。</p>
         <h3>姿势来源</h3>
         <p>姿势列表参考 PoseWear（atuizz/posewear）及 ギア 的 AI Pose Gallery。插画由 vFitting 独立制作。</p>
       </div>}
-      {panel === 'confirm' && selected && <>
+      {panel === 'confirm' && <>
         <div className="review">
           <img alt="自拍" src={photos.selfie}/><img alt="服装" src={photos.garment}/>
-          <span className="drawing"><PoseArt pose={selected}/></span>
+          {selected && <span className="drawing"><PoseArt pose={selected}/></span>}
         </div>
-        <p className="sub">将两张压缩图和姿势名称发送给 PAX 的 DeepSeek 分析。身材数据留在本机，用于合成试穿拼贴图。</p>
-        <button className="primary" onClick={run}>确认生成</button>
+        <h3>{selected ? '参考动作 · ' + poseName : '保留原姿势和背景'}</h3>
+        <p className="sub">{selected ? '改变动作可能影响面部和衣服细节。' : '优先保留人脸、体态和其他穿搭。'}只拍到脸时，身体由 AI 补全。</p>
+        <p className="note">PAX 的 DeepSeek 会检查两张缩略图。配对的 Mac 会把照片、姿势和大致体型交给 OpenAI 生成，使用 Mac 账号额度。身材原始数值留在本机。</p>
+        <button className="primary" onClick={() => run()}>确认生成</button>
       </>}
-      {panel === 'progress' && <div className="centered">
-        <LoaderCircle className="spin" size={44}/>
-        <p className="sub" role="status">正在分析照片和服装，请保持应用打开。</p>
-        <button className="secondary" onClick={() => task.current?.abort()}>取消生成</button>
-      </div>}
+      {panel === 'progress' && <Progress stage={stage} cancel={() => task.current?.abort()}/>}
+      {panel === 'advice' && warning && <>
+        <p className="sub">{warning.framing === 'face' ? '自拍只拍到了头肩，身体和穿着效果需要 AI 补全。建议换一张露出上身的照片。' : '照片里看不到完整的下半身。试穿这件衣服时，建议换成双脚也入镜的全身照。'}</p>
+        <div className="actions">
+          <button className="secondary" onClick={() => run(warning)}>继续生成</button>
+          <button className="primary" onClick={() => show('selfie')}>更换自拍</button>
+        </div>
+      </>}
       {panel === 'failed' && <>
         <p role="alert"><CircleAlert size={17}/>{error}</p>
         <div className="actions">
-          <button className="secondary" onClick={close}>返回修改</button>
+          <button className="secondary" onClick={() => fix ? show(fix) : service === 'offline' ? show('connection') : close()}>
+            {fix ? (fix === 'garment' ? '更换服装' : '更换自拍') : service === 'offline' ? '连接帮助' : '返回修改'}
+          </button>
           <button className="primary" onClick={prepare}>重新试穿</button>
         </div>
       </>}
@@ -256,8 +353,20 @@ function FittingRoom() {
         setSaved(true)
         show('result')
       }}/>}
-      {panel === 'result' && look && <Result look={look} saved={saved} onDelete={() => show('history')}/>}
+      {panel === 'result' && look && <Result look={look} saved={saved} onDelete={() => show('history')}
+        source={inHistory ? undefined : photos} onAnother={inHistory ? undefined : () => show('garment')}/>}
     </Sheet>}
+  </>
+}
+
+function Example() {
+  const [view, select] = useState(1)
+  const files = ['selfie.webp','tryon.jpg','tryon-pose.jpg','garment.webp']
+  const labels = ['原照','原姿势','单手叉腰','商品图']
+  return <>
+    <img className="example" src={'/images/' + files[view]} alt={labels[view]}/>
+    <div className="vf-compare">{labels.map((label,i) => <button key={label} aria-pressed={i === view} onClick={() => select(i)}>{label}</button>)}</div>
+    <p className="note">同一位虚构人物、同一件针织衫。保留原姿势时，更容易对比脸部和衣领。单手叉腰时，画面外的下半身由 AI 补全。</p>
   </>
 }
 

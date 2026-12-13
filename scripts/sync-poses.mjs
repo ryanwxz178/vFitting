@@ -3,7 +3,7 @@ import { mkdir, readFile, writeFile } from 'node:fs/promises'
 import { createHash } from 'node:crypto'
 import { execFileSync } from 'node:child_process'
 import { fileURLToPath } from 'node:url'
-import { illustrate, rig } from './sync-poses.art.mjs'
+import { illustrate } from './sync-poses.art.mjs'
 
 const out = fileURLToPath(new URL('../public/poses/', import.meta.url))
 function readCatalog() {
@@ -39,9 +39,9 @@ function readCatalog() {
   return records
 }
 
-// node scripts/sync-poses.mjs --rigs regenerates only src/rigs.json offline.
-const rigsOnly = process.argv.includes('--rigs')
-const records = rigsOnly
+// node scripts/sync-poses.mjs --check verifies existing illustrations offline.
+const checkOnly = process.argv.includes('--check')
+const records = checkOnly
   ? JSON.parse(await readFile(out + 'index.json', 'utf8'))
   : readCatalog()
 if (records.length !== 98 || new Set(records.map(p => p.id)).size !== 98) {
@@ -51,7 +51,7 @@ const drawings = records.map(p => [p.id, illustrate(p.id)])
 if (new Set(drawings.map(([, svg]) => svg)).size !== drawings.length) {
   throw new Error('Unexpected duplicate artwork')
 }
-if (!rigsOnly) {
+if (!checkOnly) {
   await mkdir(out, { recursive: true })
   for (const [id, svg] of drawings) {
     await writeFile(out + id + '.svg', svg)
@@ -60,10 +60,8 @@ if (!rigsOnly) {
 } else {
   for (const [id, svg] of drawings) {
     if (await readFile(out + id + '.svg', 'utf8') !== svg) {
-      throw new Error('Rig does not match bundled drawing for ' + id)
+      throw new Error('Unexpected drawing for ' + id)
     }
   }
 }
-const rows = records.map(({id}) => '  ' + JSON.stringify(id) + ': ' + JSON.stringify(rig(id)))
-await writeFile(new URL('../src/rigs.json', import.meta.url), '{\n' + rows.join(',\n') + '\n}\n')
-console.log('Generated ' + records.length + (rigsOnly ? ' pose rigs' : ' poses, illustrations and rigs'))
+console.log((checkOnly ? 'Verified ' : 'Generated ') + records.length + ' pose illustrations')

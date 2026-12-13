@@ -27,7 +27,7 @@ export function installId() {
   return id
 }
 
-export type Look = { id: number; image: string; pose: string }
+export type Look = { id: number; image: string; pose: string; version?: 2 }
 const table = 'looks'
 function withHistory<T>(mode: IDBTransactionMode, action: (store: IDBObjectStore, done: (value: T) => void) => void): Promise<T> {
   return new Promise((resolve, reject) => {

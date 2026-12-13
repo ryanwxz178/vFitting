@@ -1,43 +1,47 @@
 # vFitting
 
-手机虚拟试衣间。上传自拍和准备购买的服装图片，选择姿势，生成自己的试穿拼贴图。提供 Android 10+ 安装包构建工程和手机网页。
+在 REDMI 上给自己的照片换衣。2.0 是通过 USB 连接个人 Mac 的试用版，使用 PAX 托管的 DeepSeek 检查素材，再通过这台 Mac 已登录的 Codex 做多图编辑。手机端无需填写模型、服务器地址或密钥。
+
+## 实际效果
+
+下面是同一组虚构成年人物和商品素材。第三张为保留原姿势的效果，第四张为 REDMI 上选择「单手叉腰」后的实际结果。
 
 <p>
-  <img width="24%" src="docs/screens/home.jpg" alt="试衣间首页">
-  <img width="24%" src="docs/screens/poses.jpg" alt="搜索和筛选姿势">
-  <img width="24%" src="docs/screens/settings.jpg" alt="填写身材数据">
-  <img width="24%" src="docs/screens/example.jpg" alt="预置试穿示例">
+  <img width="24%" src="public/images/selfie.webp" alt="原照">
+  <img width="24%" src="public/images/garment.webp" alt="待试穿针织衫">
+  <img width="24%" src="public/images/tryon.jpg" alt="保留原姿势换装">
+  <img width="24%" src="public/images/tryon-pose.jpg" alt="单手叉腰全身照">
 </p>
 
-## 第一次试穿
+## 试穿
 
-1. 打开右上角的「设置」，填写身高、体重、胸围、腰围和臀围。体重用公斤，其余用厘米，支持一位小数。缺少任一项或数据无效时无法生成。
-2. 拍摄或上传一张无遮挡的单人自拍和一张商品图。支持淘宝、京东、拼多多等平台的商品截图，拖动裁剪框四角可去掉其他商品、价格和个人信息。
-3. 选择姿势，点「生成试穿图」并确认发送。可在试穿记录中回看、保存和删除生成的图片。
+1. 将已配对的手机与 Mac 用 USB 连接。双击 Mac 项目目录中的「连接试衣间.command」，在手机上点底部连接状态确认「Mac 已连接」。第一次使用需要先按 [Android 构建和安装](docs/android.md) 为这台 Mac 建立配对并安装。
+2. 打开「设置」填写身高、体重、胸围、腰围、臀围。体重用公斤，其余用厘米，支持一位小数。缺项或数据无效无法生成。
+3. 拍摄或上传清晰单人照。试上衣拍到腰部，试裤裙拍到双脚，避免手臂、头发或手机遮挡。上传单件商品图或淘宝、京东、拼多多等截图，拖动四角裁掉价格、地址和其他商品。
+4. 默认「原姿势」保留原片的动作、视角和环境。也可选择 [PoseWear 的 98 个单人动作](docs/poses.md)。改变动作会增加画面重绘范围，可能影响人脸与细节。
+5. 点「生成试穿图」，核对素材和数据说明后确认。多人的照片或看不清的商品会提示修改。若只有头肩照或照片拍不到下装，可换图或继续补全。保持 USB 连接，手机和 Mac 都需联网，等待数分钟。失败或取消不会改成拼贴输出。
+6. 切换「原照」「AI 试穿」「商品图」检查变化，点图放大，保存到相册或沿用人像再换一件。只在当前试穿结果页提供原图对比，历史只存成图。旧版记录标为「旧版拼贴」。
 
-默认使用 PAX 托管的 DeepSeek Flash，用户无需选择模型或填写 API Key。DeepSeek 识别人脸和衣服区域、衣物类型、袖长、版型及主色，返回结构化文字。手机再用自拍和服装的原始像素、姿势关节点及身材数据生成 1080 × 1440 的 JPEG 拼贴图。
+<p>
+  <img width="24%" src="docs/screens/home.jpg" alt="试穿首页">
+  <img width="24%" src="docs/screens/poses.jpg" alt="搜索和筛选姿势">
+  <img width="24%" src="docs/screens/settings.jpg" alt="身材数据">
+  <img width="24%" src="docs/screens/example.jpg" alt="对比示例">
+</p>
 
-首页「查看示例」展示这套流程的[实际效果](public/images/preview.jpg)。这是二维搭配预览，身体轮廓、鞋子和配套衣物由程序绘制。只上传正面图时背面细节无法还原，宽松服装、遮挡、复杂背景和非常规姿势可能影响贴合度。建议选用清晰正面自拍和单件平铺商品图。购买时请参考商品实测尺寸。
+## 使用边界与数据
 
-## 构建运行
+- 这是视觉搭配参考。AI 可能改变五官、纹样、纽扣数、衣物长度及遮挡，未入镜的身体需要推测，不能据此确定尺寸合身或购买尺码。
+- 启动、切回前台和开始试穿时会向 Mac 检查连接，不含照片。确认后，PAX 收到两张不超过 768 像素长边的缩略图、动作名称和随机安装标识，返回取景、服装类型及质量检查结果。PAX 服务和 Mac 登录账号均有使用额度。
+- 五个测量值只存在手机。手机将裁剪后长边至多 1800 像素的两张照片、必要时的姿势示意图、取景、服装类别与粗略体型比例通过本地加密连接发送给 Mac。Mac 使用 OpenAI 的 Codex 图像生成工具处理。生成会消耗账号额度，取消时服务可能已开始处理。
+- 仅使用本人或已获授权的照片。Mac 服务不记录请求正文。Codex 自身可能在本地保存输出，服务提供方的数据处理规则仍适用。在手机上删除记录不会删除相册或电脑上的副本。
+- 手机保留最近 12 个结果。单独删除记录或在设置中清除身材数据。个人配对 APK 仅供自己使用，勿分享安装包、配对材料或服务端私钥。
 
-使用 Node.js 22.18+。开发时运行以下命令，Vite 会打印预览地址。
+## 开发
 
-```sh
-npm ci
-npm run dev
-```
+项目使用 Node.js 22.18+ 和 npm。执行 `npm ci`，按 [构建指南](docs/android.md) 运行 USB 服务。浏览器本机调试用 `npm run dev -- --host 127.0.0.1`，开发与预览服务会代理 PAX 请求并仅为同机同源页面转发 Mac 请求。静态目录单独部署没有换装服务。
 
-- **Android**　准备 JDK 17、Gradle 8.7、Android SDK 35 后，执行 `npm run android`。调试包输出到 `android/app/build/outputs/apk/debug/app-debug.apk`。详见 [Android 构建和安装](docs/android.md)。
-- **手机网页**　执行 `npm run build`，将 `dist/` 部署到 HTTPS 根路径。PAX 未开放跨域预检，网站需反向代理同源的 `POST /model/mobile/chat/completions` 到 `https://pax.azeapi.cn/model/mobile/chat/completions`，转发时去掉 Cookie 和 Authorization，请求上限至少 3 MiB，不记录正文。Vite 开发和预览已配置代理。Android 应用通过原生接口直连 PAX。
-- **测试**　`npm test` 运行单元测试，`npm run test:e2e` 使用本机 Chrome 运行 Playwright 手机视口测试。所有测试均用本地图片和模拟回包，不需要真实密钥。
-
-## 数据与隐私
-
-- 裁剪和压缩在本机完成，确认生成后才将两张 JPEG 缩略图、姿势名称和随机应用标识发送给 PAX。应用标识用于管理调用额度，不读取手机硬件标识。请只使用有权上传的照片。
-- 识图请求使用 PAX 手机端协议，模型固定为 `deepseek-flash`，不发送任何 API 密钥，受 PAX 服务配额及可用性限制。五项身材数据只参与本地合成，不发送到云端。
-- 本机保留身材数据和最近 12 张结果，可在设置和试穿记录中分别删除。升级自 1.0.0 时清除已停用的服务配置和密钥，保留身材数据和试穿记录。
-
-## 姿势与素材
-
-采用 [PoseWear](https://github.com/atuizz/posewear) 默认开放的 98 个单人动作，包括 73 个全身动作和 25 个上半身手势，使用独立绘制的本地参考图。应用可离线浏览姿势，生成需要联网。详见[姿势清单与来源](docs/poses.md)、[原项目许可](public/poses/LICENSE.txt)和[示例素材与提示词](docs/artwork.md)。
+- `npm test` 验证资料、质检、图片传输、姿势、服务请求和取消。
+- `npm run test:e2e` 使用本机 Chrome 和模拟接口验证移动端交互。
+- `node scripts/sync-poses.mjs --check` 离线校验姿势图。
+- [试穿示例与素材来源](docs/artwork.md) · [姿势来源与许可](public/poses/LICENSE.txt)

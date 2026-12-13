@@ -28,7 +28,7 @@ function Cropper({ img, onSave }: {img: HTMLImageElement; onSave: (image: string
     }
   }
   return <>
-    <p className="sub">拖动四角裁剪，或直接使用整张照片。</p>
+    <p className="sub">拖动四角裁剪，拖动选区移动。请保留完整的头部或商品轮廓。</p>
     <div className="crop-wrap">
       <div className="cropper" onPointerDown={e => {
         const kind = (e.target as HTMLElement).dataset.drag
@@ -72,7 +72,7 @@ export function PhotoPicker({ slot, onSave }: {slot: Slot; onSave: (image: strin
   }
   if (img) return <Cropper img={img} onSave={onSave}/>
   return <>
-    <p className="sub">{selfie ? '请选清晰的单人正面照，露出五官，避免遮挡和强滤镜。' : '支持商品图和淘宝、京东、拼多多等平台截图。选图后可裁掉价格、文字和其他商品。'}</p>
+    <p className="sub">{selfie ? '选择一张清晰的单人正面照。试上衣请拍到腰部，试裤裙请拍到脚。尽量露出五官，手臂放松，别挡住身体。' : '支持商品图和淘宝、京东、拼多多等平台截图。选图后可裁掉价格、文字和其他商品。'}</p>
     <div className="source-list">
       {[false, true].map(camera => <label className="source" key={String(camera)}>
         {camera ? <Camera/> : <ImagePlus/>}{camera ? '拍照' : '从相册选择'}

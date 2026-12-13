@@ -9,19 +9,21 @@ interface Native {
 declare global {
   interface Window {
     VFNative?: Native
-    vfReply(id: string, status: number, body: string): void
+    vfReply(id: string, status: number, body: string, more?: boolean): void
     vfBack?(): boolean
   }
 }
 
 export const native = window.VFNative
-const pending = new Map<string, (status: number, body: string) => void>()
-window.vfReply = (id, status, body) => pending.get(id)?.(status, body)
+const pending = new Map<string, (status: number, body: string, more?: boolean) => void>()
+window.vfReply = (id, status, body, more) => pending.get(id)?.(status, body, more)
 
 function request(start: (id: string) => void, signal?: AbortSignal): ReturnType<Post> {
   return new Promise((resolve, reject) => {
     const id = crypto.randomUUID()
+    const chunks: string[] = []
     const finish = () => {
+      chunks.length = 0
       pending.delete(id)
       signal?.removeEventListener('abort', cancel)
     }
@@ -32,7 +34,16 @@ function request(start: (id: string) => void, signal?: AbortSignal): ReturnType<
     }
     if (signal?.aborted) return cancel()
     signal?.addEventListener('abort', cancel)
-    pending.set(id, (status, body) => {
+    pending.set(id, (status, body, more) => {
+      // Android sends large responses in order. Earlier clients send a single reply.
+      if (more) {
+        chunks.push(body)
+        return
+      }
+      if (chunks.length && status !== 0) {
+        chunks.push(body)
+        body = chunks.join('')
+      }
       finish()
       resolve({ status, body })
     })
@@ -45,7 +56,10 @@ function request(start: (id: string) => void, signal?: AbortSignal): ReturnType<
 
 export const post: Post = async (url, headers, body, signal) => {
   if (native) return request(id => native.post(id, url, JSON.stringify(headers), body), signal)
-  const response = await fetch(new URL(url).pathname, { method: 'POST', body, headers, signal, redirect: 'error' })
+  const response = await fetch(new URL(url).pathname, {
+    method: 'POST', body, headers: { 'Content-Type': 'application/json' },
+    signal, redirect: 'error', credentials: 'omit',
+  })
   return { status: response.status, body: await response.text() }
 }
 

@@ -56,7 +56,7 @@ export function Preferences({ saved, onSave }: Props) {
       </label>)}
     </div>
     {submitted && invalid && <p role="alert">{profile[invalid.key] ? invalid.label + '需为 ' + invalid.min + '–' + invalid.max + ' ' + invalid.unit + '，最多一位小数' : '请填写' + invalid.label}</p>}
-    <p className="note">身材数据仅保存在本机，用于调整试穿图的身体比例。围度请沿身体水平测量，单位为厘米。</p>
+    <p className="note">原始数值只保存在手机。试穿时提供大致体型比例，帮助补全画面中没有拍到的部位。围度请水平测量。</p>
     {error && <p role="alert">{error}</p>}
     <button type="submit" className="primary">保存设置</button>
     {validProfile(saved) && <button type="button" className="text-action" onClick={() => setClear(true)}>清除设置</button>}

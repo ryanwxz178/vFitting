@@ -1,7 +1,7 @@
 {
   "name": "vfitting",
   "private": true,
-  "version": "1.1.0",
+  "version": "2.0.0",
   "type": "module",
   "engines": {
     "node": ">=22.18.0"
@@ -11,13 +11,17 @@
     "build": "tsc --noEmit && vite build",
     "preview": "vite preview",
     "android": "npm run build && bash scripts/build-android.sh",
-    "test": "node --experimental-strip-types --test tests/*.test.ts",
-    "test:e2e": "playwright test"
+    "test": "node --experimental-strip-types --test tests/*.test.ts tests/*.test.mjs",
+    "test:e2e": "playwright test",
+    "pair": "node scripts/pair.mjs",
+    "studio": "npm run pair && node server/index.mjs",
+    "usb": "bash scripts/usb.sh"
   },
   "dependencies": {
     "lucide-react": "^0.577.0",
     "react": "^19.2.4",
-    "react-dom": "^19.2.4"
+    "react-dom": "^19.2.4",
+    "sharp": "^0.35.6"
   },
   "devDependencies": {
     "@playwright/test": "^1.58.2",

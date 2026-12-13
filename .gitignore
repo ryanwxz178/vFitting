@@ -17,3 +17,6 @@ tmp/
 **/build/
 local.properties
 .idea/
+
+# Mac-only TLS material and personal USB pairing
+.tryon-local/

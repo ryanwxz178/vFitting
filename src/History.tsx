@@ -1,54 +1,164 @@
-import { useEffect, useState } from 'react'
-import { Download, Images, Trash2 } from 'lucide-react'
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { Download, Images, Shirt, Trash2, ZoomIn, ZoomOut } from 'lucide-react'
 import { deleteLook, listLooks, type Look } from './storage'
 import { exportImage } from './native'
+import './result.css'
+
+function method(look: Look) {
+  return 'version' in look && look.version === 2 ? 'AI 试穿' : '旧版拼贴'
+}
+
+const timestamp = new Intl.DateTimeFormat('zh-CN', {
+  month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hour12: false,
+})
 
 export function History({ open }: {open: (look: Look) => void}) {
   const [looks, setLooks] = useState<Look[]>()
   const [error, setError] = useState(false)
-  useEffect(() => { listLooks().then(setLooks).catch(() => setError(true)) }, [])
-  if (error) return <p role="alert">无法读取本机记录，请检查存储权限</p>
-  if (!looks) return <p>正在读取…</p>
-  if (!looks.length) return <div className="empty">
-    <Images size={36} strokeWidth={1.4}/><h3>还没有试穿记录</h3>
-    <p>生成的试穿图会保存在这里</p>
+  const [attempt, retry] = useState(0)
+  useEffect(() => {
+    let active = true
+    listLooks().then(list => { if (active) setLooks(list) }).catch(() => { if (active) setError(true) })
+    return () => { active = false }
+  }, [attempt])
+
+  if (error) return <div className="vf-archive-state">
+    <p role="alert">读取记录失败，请检查本机存储权限。</p>
+    <button type="button" onClick={() => { setError(false); retry(attempt + 1) }}>重新读取</button>
   </div>
-  return <>
-    <p className="sub">仅在本机保留最近 12 张试穿图</p>
+  if (!looks) return <div className="vf-archive" role="status" aria-label="正在读取试穿记录">
+    <div className="looks"><i/><i/></div>
+  </div>
+  if (!looks.length) return <div className="vf-archive-state">
+    <Images size={36} strokeWidth={1.5} aria-hidden="true"/>
+    <h3>还没有试穿记录</h3>
+    <p>试穿后，最近 12 张效果图会保存在这里。</p>
+  </div>
+
+  return <div className="vf-archive">
+    <p>仅在本机保留最近 12 张试穿图</p>
     <div className="looks">
-      {looks.map(look => <button key={look.id} onClick={() => open(look)}>
-        <img src={look.image} alt={look.pose}/><span>{look.pose}</span>
-        <small>{new Date(look.id).toLocaleDateString('zh-CN')}</small>
+      {looks.map(look => <button key={look.id} type="button" onClick={() => open(look)}>
+        <img src={look.image} alt="" loading="lazy" decoding="async"/>
+        <strong title={look.pose}>{look.pose}</strong>
+        <small>{method(look)}<time dateTime={new Date(look.id).toISOString()}>{timestamp.format(look.id)}</time></small>
       </button>)}
     </div>
-  </>
+  </div>
 }
 
-export function Result({ look, saved, onDelete }: {look: Look; saved: boolean; onDelete: () => void}) {
+function InspectPhoto({ src, alt }: {src: string; alt: string}) {
+  const [zoom, setZoom] = useState(false)
+  const viewport = useRef<HTMLDivElement>(null)
+  const center = useRef([.5, .5])
+  const drag = useRef<{x: number; y: number; left: number; top: number; moved: boolean} | undefined>(undefined)
+
+  // Keep the tapped fabric detail in view. Native scrolling handles touch panning.
+  useLayoutEffect(() => {
+    const el = viewport.current!
+    el.scrollLeft = zoom ? center.current[0] * el.scrollWidth - el.clientWidth / 2 : 0
+    el.scrollTop = zoom ? center.current[1] * el.scrollHeight - el.clientHeight / 2 : 0
+  }, [zoom])
+
+  return <div className="vf-inspect">
+    <div className="vf-viewport" ref={viewport}>
+      <button type="button" className={'result' + (zoom ? ' zoom' : '')}
+        aria-label={zoom ? '缩小图片' : '放大图片'} aria-pressed={zoom}
+        onClick={e => {
+          if (e.detail && drag.current?.moved) return
+          const r = e.currentTarget.getBoundingClientRect()
+          const icon = r.right - e.clientX < 54 && r.bottom - e.clientY < 54
+          center.current = e.detail && !icon ? [(e.clientX - r.left) / r.width, (e.clientY - r.top) / r.height] : [.5, .5]
+          setZoom(!zoom)
+        }}
+        onPointerDown={e => {
+          drag.current = undefined
+          if (!zoom || e.pointerType !== 'mouse' || e.button !== 0) return
+          const el = viewport.current!
+          drag.current = {x: e.clientX, y: e.clientY, left: el.scrollLeft, top: el.scrollTop, moved: false}
+          e.currentTarget.setPointerCapture(e.pointerId)
+        }}
+        onPointerMove={e => {
+          const start = drag.current
+          if (!start || !e.currentTarget.hasPointerCapture(e.pointerId)) return
+          const dx = start.x - e.clientX, dy = start.y - e.clientY
+          if (!start.moved && Math.hypot(dx, dy) < 4) return
+          start.moved = true
+          viewport.current!.scrollTo(start.left + dx, start.top + dy)
+        }}
+        onKeyDown={e => {
+          if (!zoom) return
+          const step = 54
+          const moves: Record<string, [number, number]> = {
+            ArrowLeft: [-step, 0], ArrowRight: [step, 0], ArrowUp: [0, -step], ArrowDown: [0, step],
+          }
+          if (moves[e.key]) {
+            e.preventDefault()
+            viewport.current!.scrollBy(...moves[e.key])
+          }
+        }}>
+        <img src={src} alt={alt} draggable={false}/>
+      </button>
+    </div>
+    <span aria-hidden="true">{zoom ? <ZoomOut size={20}/> : <ZoomIn size={20}/>}</span>
+  </div>
+}
+
+type ResultProps = {
+  look: Look
+  saved: boolean
+  onDelete: () => void
+  source?: {selfie: string; garment: string}
+  onAnother?: () => void
+}
+
+export function Result({ look, saved, onDelete, source, onAnother }: ResultProps) {
   const [deleting, setDeleting] = useState(false)
   const [message, setMessage] = useState('')
   const [working, setWorking] = useState(false)
-  const [large, setLarge] = useState(false)
+  const [view, setView] = useState<'selfie' | 'tryon' | 'garment'>('tryon')
+  const comparison = source?.selfie && source.garment ? source : undefined
+  const current = comparison ? view : 'tryon'
+  const labels = {selfie: '原照', tryon: method(look), garment: '商品图'}
+  const src = current === 'tryon' ? look.image : comparison![current]
 
   async function run(action: () => Promise<void>) {
     setWorking(true)
     setMessage('')
     try { await action() }
-    catch { setMessage('操作失败，请检查本机存储权限和空间') }
+    catch { setMessage('操作失败，请检查本机存储权限和可用空间') }
     finally { setWorking(false) }
   }
 
-  return <>
-    <button className={'result' + (large ? ' zoom' : '')} onClick={() => setLarge(!large)} aria-label={large ? '缩小图片' : '放大图片'}>
-      <img src={look.image} alt={look.pose + '试穿效果'}/>
-    </button>
-    <p className="note centered" role="status">{message || (deleting ? '确认从本机删除这张试穿图？' : saved ? '拼贴效果仅供参考，请以实物为准' : '未写入本机记录，请先保存图片')}</p>
-    <div className="actions">{deleting ? <>
-      <button className="secondary" onClick={() => setDeleting(false)}>取消</button>
-      <button className="primary" disabled={working} onClick={() => run(async () => { await deleteLook(look.id); onDelete() })}>确认删除</button>
-    </> : <>
-      {saved && <button className="secondary" disabled={working} onClick={() => { setMessage(''); setDeleting(true) }}><Trash2 size={18}/>删除</button>}
-      <button className="primary" disabled={working} onClick={() => run(async () => setMessage(await exportImage(look.image)))}><Download size={19}/>保存图片</button>
-    </>}</div>
-  </>
+  return <div className="vf-result">
+    <InspectPhoto key={look.id + current} src={src} alt={current === 'tryon' ? look.pose + '试穿效果' : labels[current]}/>
+    {comparison && <div className="vf-compare" role="group" aria-label="对比照片">
+      {(['selfie', 'tryon', 'garment'] as const).map(key => <button key={key} type="button"
+        aria-pressed={current === key} disabled={working || deleting}
+        onClick={() => { setView(key); setMessage('') }}>{labels[key]}</button>)}
+    </div>}
+    <div className="vf-caption">
+      <div>
+        <h3>{deleting ? '删除这张试穿记录？' : <>{!comparison && method(look) + ' · '}{look.pose}</>}</h3>
+        <p role="status">{message || (deleting ? '已保存到相册的图片不受影响。' :
+          saved ? '效果仅供参考，尺码请以商品信息为准。' : '未写入本机记录，请先保存试穿图。')}</p>
+      </div>
+      {saved && !deleting && <button type="button" disabled={working} aria-label="删除" title="删除记录"
+        onClick={() => { setView('tryon'); setMessage(''); setDeleting(true) }}>
+        <Trash2 size={18}/>
+      </button>}
+    </div>
+    <div className="vf-tools">
+      {deleting ? <>
+        <button type="button" disabled={working} onClick={() => { setMessage(''); setDeleting(false) }}>取消</button>
+        <button type="button" disabled={working}
+          onClick={() => run(async () => { await deleteLook(look.id); onDelete() })}>确认删除</button>
+      </> : <>
+        {onAnother && <button type="button" disabled={working} onClick={onAnother}><Shirt size={18}/>换件衣服</button>}
+        <button type="button" disabled={working} onClick={() => run(async () => setMessage(await exportImage(look.image)))}>
+          <Download size={18}/>{working ? '保存中…' : current === 'tryon' ? '保存图片' : '保存试穿图'}
+        </button>
+      </>}
+    </div>
+  </div>
 }

@@ -41,7 +41,7 @@ final class AssetsClient extends WebViewClient {
         }
         String path = uri.getPath();
         if (!"GET".equals(request.getMethod()) || path == null || !path.startsWith("/")
-                || path.contains("..") || path.contains("\\") || path.indexOf(0) >= 0) {
+                || path.contains("/mobile/") || path.contains("..") || path.contains("\\") || path.indexOf(0) >= 0) {
             return missing();
         }
         String file = path.equals("/") ? "index.html" : path.substring(1);
