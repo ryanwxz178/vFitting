@@ -4,6 +4,8 @@ interface Native {
   post(id: string, url: string, headers: string, body: string): void
   cancel(id: string): void
   save(id: string, dataURL: string): void
+  startLiveTilt?(): boolean
+  stopLiveTilt?(): void
 }
 
 declare global {
@@ -11,6 +13,7 @@ declare global {
     VFNative?: Native
     vfReply(id: string, status: number, body: string, more?: boolean): void
     vfBack?(): boolean
+    vfLiveTilt?(x: number,y: number): void
   }
 }
 

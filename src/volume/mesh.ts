@@ -22,7 +22,7 @@ const clamp = (v: number, a = 0, b = 1) => Math.max(a, Math.min(v, b))
 
 // Refine uncertain mask edges using nearby pixels of the same colour. The
 // full-resolution photo remains the texture; only the opacity is filtered.
-export function refineMask({mask, width, height}: Silhouette, rgba: Uint8ClampedArray) {
+export function refineMask({mask, width, height, joints}: Silhouette, rgba: Uint8ClampedArray) {
   const refined = mask.slice()
   const stride = Math.max(1, Math.round(Math.max(width, height) / 260))
   const radius = stride * 5
@@ -75,26 +75,48 @@ export function refineMask({mask, width, height}: Silhouette, rgba: Uint8Clamped
   // Connect uncertain regions to known background only along smooth colour
   // paths. This separates pale trousers from a studio backdrop even inside
   // narrow leg gaps, without using a global colour key.
+  // Between separated legs a pose mask often bridges the top and bottom of
+  // the opening. Broaden the search only when we can see background between
+  // the knees. Keep the high-confidence outer garment protected elsewhere.
+  const gap = new Uint8Array(mask.length)
+  if ([23,24,25,26,27,28].every(i=>joints[i].visibility>.55)) {
+    const kneeX = Math.round((joints[25].x+joints[26].x)*width/2)
+    const kneeY = Math.round((joints[25].y+joints[26].y)*height/2)
+    if (kneeX>=0 && kneeX<width && mask[kneeY*width+kneeX]<100) {
+      const legX = (side:number, y:number) => {
+        const start = y < joints[25+side].y ? 23+side : 25+side
+        const a=joints[start], b=joints[start+2]
+        return width*(a.x + (b.x-a.x)*clamp((y-a.y)/Math.max(.001,b.y-a.y)))
+      }
+      const top=Math.max(joints[23].y,joints[24].y)
+      const bottom=Math.min(joints[27].y,joints[28].y)
+      for (let y=Math.max(0,Math.ceil(top*height));y<Math.min(height,bottom*height);y++) {
+        const l=legX(0,y/height), r=legX(1,y/height), inset=Math.abs(l-r)*.1
+        gap.fill(1,y*width+Math.round(clamp(Math.min(l,r)+inset,0,width)),y*width+Math.round(clamp(Math.max(l,r)-inset,0,width)))
+      }
+    }
+  }
   const cost = Float32Array.from(mask, a => a < 28 ? 0 : 1)
   function relax(i: number, j: number) {
     if (cost[j] >= cost[i]) return
     const delta = (rgba[i*4]-rgba[j*4])**2 + (rgba[i*4+1]-rgba[j*4+1])**2 + (rgba[i*4+2]-rgba[j*4+2])**2
-    cost[i] = Math.min(cost[i], cost[j] + .006 + Math.max(0,delta-8)/100)
+    cost[i] = Math.min(cost[i], cost[j] + (gap[i] ? .003 + Math.max(0,delta-14)/95 : .006 + Math.max(0,delta-8)/100))
   }
   for (const step of [1,-1,1,-1]) {
     let i = step === 1 ? 0 : mask.length-1
     for (let y=0; y<height; y++) {
       for (let x=0; x<width; x++, i+=step) {
-        if (cost[i] === 0 || mask[i] > 248) continue
+        if (cost[i] === 0 || (!gap[i] && mask[i] > 248)) continue
         if (x) relax(i,i-step)
         if (y) relax(i,i-step*width)
       }
     }
   }
   for (let i=0; i<refined.length; i++) {
-    const keep = clamp((cost[i]-.26)/.53 + Math.max(0,(refined[i]-204)/65))
+    const keep = clamp((cost[i]-.26)/.53 + Math.max(0,(refined[i]-204)/65)*(gap[i] ? clamp((cost[i]-.19)/.3) : 1))
     refined[i] = Math.round(Math.min(255, refined[i]*(1 + .22*cost[i]))*keep)
   }
+  extendFabric(refined, rgba, width, height, joints)
   const matte = refined.slice()
   for (const step of [1,width,1,width]) {
     for (let i=2*width; i<refined.length-2*width; i++) {
@@ -105,6 +127,59 @@ export function refineMask({mask, width, height}: Silhouette, rgba: Uint8Clamped
     refined.set(matte)
   }
   return refined
+}
+
+// The pose mask sometimes ends in the middle of a pale sleeve/trouser leg.
+// On a smooth backdrop follow a *connected* colour change for a short distance
+// beyond each outside edge. Skip textured scenes and edges at the photo crop.
+function extendFabric(mask: Uint8Array, rgba: Uint8ClampedArray, w:number, h:number, joints:Joint[]) {
+  const band = Math.round(w*.065)
+  const sample = Math.max(4, Math.round(w*.02))
+  const edges = new Int32Array(h*2).fill(-1)
+  const top = Math.max(2, Math.floor(Math.min(joints[11].y,joints[12].y)*h))
+  const bottom = Math.min(h-2, ...[27,28].map(i => joints[i].visibility>.5 ? (joints[i].y+.021)*h : h))
+  for (let y=top; y<bottom; y++) for (const step of [-1,1]) {
+    const end = y*w + (step === 1 ? w-1 : 0)
+    let edge = end
+    while (Math.abs(edge-end)<w && mask[edge]<140) edge -= step
+    const margin = Math.abs(end-edge)
+    if (margin > w-4 || margin < band+sample) continue
+    let r=0, g=0, b=0, square=0
+    for (let dx=band; dx<band+sample; dx++) {
+      const i = (edge+dx*step)*4
+      r+=rgba[i]; g+=rgba[i+1]; b+=rgba[i+2]
+      square+=rgba[i]**2+rgba[i+1]**2+rgba[i+2]**2
+    }
+    r/=sample; g/=sample; b/=sample
+    if (square/sample-r*r-g*g-b*b > 26) continue
+    // A high contrast boundary is already reliable. Avoid absorbing shadows
+    // or colour bleed from a saturated garment into its outline.
+    const inside = (edge-step*3)*4
+    if (Math.abs(rgba[inside+1]-g)>40 || Math.abs((rgba[inside]-rgba[inside+2])-(r-b))>21) continue
+    let last = 0
+    for (let dx=0; dx<band && dx-last<=2; dx++) {
+      let brightness=0, chroma=0
+      for (let dy=-2;dy<=2;dy++) {
+        const i = (edge+dx*step+dy*w)*4
+        brightness+=rgba[i+1]-g
+        chroma+=rgba[i]-rgba[i+2]-(r-b)
+      }
+      if (Math.abs(chroma)>18 || Math.abs(brightness)>38) last=dx
+    }
+    if (last>1 && last<band-1) edges[2*y+(step+1)/2]=edge-y*w+step*last
+  }
+  // Require agreement between adjacent rows before extending a contour.
+  for (let y=3; y<h-3; y++) for (const step of [-1,1]) {
+    const k = 2*y+(step+1)/2
+    const votes = [edges[k-4],edges[k-2],edges[k],edges[k+2],edges[k+4]].filter(x=>x>=0).sort((a,b)=>a-b)
+    if (votes.length<3) continue
+    const x = votes[votes.length>>1]
+    const row = y*w
+    let start=x
+    while (start>=0 && start<w && Math.abs(x-start)<=band && mask[row+start]<200) start-=step
+    if (start<0 || start>=w || Math.abs(x-start)>band) continue
+    mask.fill(255,row+Math.min(start,x),row+Math.max(start,x)+1)
+  }
 }
 
 // Approximate distance to the nearest silhouette edge. A photo boundary isn't an
@@ -181,16 +256,38 @@ function anatomy(joints: Joint[], w: number, h: number) {
     const rim = Math.sqrt(clamp(edge/(unit*.1)))
     let z = 0
     for (const section of sections) z = Math.max(z, section(x,y))
+    const fabric = unit * .34 * (1 - Math.exp(-edge / (unit*.24)))
+    const depth = .52*z*rim + .56*fabric
     if (hasFace) {
       const r2 = ((x-head.x)/rx)**2 + ((y-head.y)/ry)**2
-      if (r2 < 1) {
-        const noseR2 = ((x-nose.x)/(.24*rx))**2 + ((y-nose.y)/(.36*ry))**2
-        z = Math.max(z, rx*(.88*Math.sqrt(1-r2)+.15*Math.exp(-noseR2)))
+      if (r2 < 1.85) {
+        // Share one shallow surface across both eyes, cheekbones and jaw.
+        // Deep eye sockets and a sharp nose cannot be inferred from one view.
+        const noseR2 = ((x-nose.x)/(.42*rx))**2 + ((y-nose.y)/(.56*ry))**2
+        const face = unit*.235 + rx*(.06*Math.exp(-noseR2)-.11*r2-.06*r2*r2)
+        return depth + (face-depth)*clamp((1.85-r2)*1.45)
       }
     }
-    const fabric = unit * .34 * (1 - Math.exp(-edge / (unit*.24)))
-    return .6*z*rim + .65*fabric
+    return depth
   }}
+}
+
+// Upper envelope of shallow cones around the depth samples. Bound the slope
+// even across the matte boundary so the last visible triangle cannot turn
+// inside out. Extending depth under transparent pixels doesn't extend opacity.
+function constrainSlope(z: Float32Array, w:number, h:number) {
+  const slope = .37
+  for (const step of [1,-1]) {
+    let i=step===1 ? 0 : z.length-1
+    for (let y=0; y<h; y++) for (let x=0; x<w; x++,i+=step) {
+      if (x) z[i]=Math.max(z[i],z[i-step]-slope)
+      if (!y) continue
+      const above = i-w*step
+      z[i]=Math.max(z[i],z[above]-slope)
+      if (x) z[i]=Math.max(z[i],z[above-step]-slope*Math.SQRT2)
+      if (x+1<w) z[i]=Math.max(z[i],z[above+step]-slope*Math.SQRT2)
+    }
+  }
 }
 
 // Surface is deliberately open at the back. UVs sample only visible material.
@@ -221,6 +318,7 @@ export function makeSurface(input: Silhouette): Surface {
   let z = new Float32Array(w*h)
   let temp = new Float32Array(w*h)
   for (let i=0; i<z.length; i++) if (d[i]) z[i] = body.at(i%w, Math.floor(i/w), d[i])
+  constrainSlope(z,w,h)
   // Smooth joints at intersections before estimating the surface normals.
   for (let pass=0; pass<5; pass++) {
     for (let i=0; i<z.length; i++) {

@@ -1,17 +1,22 @@
 import { useEffect, useLayoutEffect, useRef, useState, type PointerEvent } from 'react'
-import { Box, LoaderCircle, Minus, Pause, Play, Plus, RotateCcw } from 'lucide-react'
+import { Box, Orbit, LoaderCircle, Minus, Pause, Play, Plus, RotateCcw } from 'lucide-react'
 import { analyzePerson } from '../person'
 import { loadImage } from '../photos'
 import { front, limit, renderer } from './renderer'
 import './volume.css'
 
-export function PreviewButton({open}: {open: () => void}) {
-  return <button type="button" className="vf-preview" onClick={open}><Box size={18}/>3D 预览</button>
+export type Viewer = {mode:'volume'|'live'; src:string}
+export function PreviewButtons({open,src}: {open:(viewer:Viewer)=>void; src:string}) {
+  return <div className="vf-preview-actions">
+    <button type="button" className="vf-preview" onClick={() => open({mode:'volume',src})}><Box size={17}/>3D 预览</button>
+    <button type="button" className="vf-preview" onClick={() => open({mode:'live',src})}><Orbit size={18}/>3D Live</button>
+  </div>
 }
 
 type Point = {x: number; y: number}
 const span = (a: Point,b: Point) => Math.hypot(a.x-b.x,a.y-b.y)
-const presets = [[-24,'左斜','左侧视角'],[0,'正面','正面视角'],[24,'右斜','右侧视角']] as const
+const maxYaw = 22, maxPitch = 10
+const presets = [[-17,'左斜','左侧视角'],[0,'正面','正面视角'],[17,'右斜','右侧视角']] as const
 
 export function Volume({src}: {src: string}) {
   const canvas = useRef<HTMLCanvasElement>(null)
@@ -52,7 +57,7 @@ export function Volume({src}: {src: string}) {
     observer.observe(el)
     el.addEventListener('webglcontextlost',lost)
     loadImage(src).then(async image => {
-      const mesh = await analyzePerson(image, true, job.signal)
+      const mesh = await analyzePerson(image, 'volume', job.signal)
       if (job.signal.aborted) return
       if (!mesh) {
         setError('未能识别清晰的人物轮廓，请返回查看照片。')
@@ -77,7 +82,7 @@ export function Volume({src}: {src: string}) {
 
   useEffect(() => {
     if (!playing) return
-    const amplitude = 30
+    const amplitude = maxYaw
     let phase = Math.asin(camera.current.yaw/amplitude)
     let last = performance.now()
     let id = 0
@@ -96,7 +101,7 @@ export function Volume({src}: {src: string}) {
     update(v => {
       const zoom = Math.max(1, Math.min(3,v.zoom*factor))
       const bound = (zoom-1)/2
-      return {yaw:limit(v.yaw+yaw,30), pitch:limit(v.pitch+pitch,12), zoom,
+      return {yaw:limit(v.yaw+yaw,maxYaw), pitch:limit(v.pitch+pitch,maxPitch), zoom,
         x: limit(v.x+dx,bound), y: limit(v.y+dy,bound)}
     })
   }
@@ -161,7 +166,7 @@ export function Volume({src}: {src: string}) {
         </button>
       </div>
       <p className="vf-gesture">单指拖动旋转，双指缩放或移动</p>
-      <p className="vf-depth-note">单图估算，仅支持左右各 30°，不含背面。</p>
+      <p className="vf-depth-note">单图估算，仅支持左右各 {maxYaw}°，不含背面。</p>
     </>}
   </section>
 }

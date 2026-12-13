@@ -222,6 +222,16 @@ public final class MainActivity extends Activity {
         });
     }
 
+    @Override protected void onResume() {
+        super.onResume();
+        bridge.resume();
+    }
+
+    @Override protected void onPause() {
+        bridge.pause();
+        super.onPause();
+    }
+
     @Override protected void onDestroy() {
         if (captureFile == null || isFinishing()) clearCaptures();
         replyPhoto(null);

@@ -45,12 +45,30 @@ public final class NativeBridge {
     private final ExecutorService files = Executors.newSingleThreadExecutor();
     private final WebView web;
     private final Context context;
+    private final LiveTilt tilt;
     private volatile boolean closed;
 
     NativeBridge(Context context, WebView web) {
         this.web = web;
         this.context = context.getApplicationContext();
+        this.tilt = new LiveTilt(this.context, web);
         files.execute(this::clearLegacyService);
+    }
+
+    @JavascriptInterface public synchronized boolean startLiveTilt() {
+        return !closed && tilt.start();
+    }
+
+    @JavascriptInterface public void stopLiveTilt() {
+        tilt.stop();
+    }
+
+    void resume() {
+        tilt.resume();
+    }
+
+    void pause() {
+        tilt.pause();
     }
 
     private void clearLegacyService() {
@@ -186,6 +204,7 @@ public final class NativeBridge {
     synchronized void close() {
         if (closed) return;
         closed = true;
+        tilt.stop();
         pending.clear();
         // TLS shutdown can write a close_notify record. Activity teardown runs
         // on the UI thread, so release both network clients on the worker.

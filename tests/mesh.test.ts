@@ -149,3 +149,48 @@ test('empty, implausibly small and malformed inputs cannot produce a mesh', () =
     assert.throws(() => makeSurface(invalid), /pose/i)
   }
 })
+
+test('at the orbit limits neither side can fold back, pinch a face or stretch a sleeve', () => {
+  const input = person()
+  input.joints[13].z = -1
+  input.joints[14].z = 1
+  const {vertices, indices} = makeSurface(input)
+  for (const yaw of [-22,22]) for (const pitch of [-10,10]) {
+    const a = yaw*Math.PI/180, b = pitch*Math.PI/180
+    const project = (i:number) => {
+      const [x,y,z] = vertices.subarray(i*8,i*8+3)
+      return [x*Math.cos(a)+z*Math.sin(a),y*Math.cos(b)-(z*Math.cos(a)-x*Math.sin(a))*Math.sin(b)]
+    }
+    for (let i=0; i<indices.length; i+=3) {
+      const [u,v,w] = indices.subarray(i,i+3)
+      const [x,y] = project(u), [bx,by] = project(v), [cx,cy] = project(w)
+      const area = ((bx-x)*(cy-y)-(by-y)*(cx-x))*(width-1)*(height-1)*height/width
+      assert.ok(area >= .68 && area <= 1.17, 'projected triangle area ratio '+area)
+    }
+    const left = project(pixel(44,17))[0] - project(pixel(41,17))[0]
+    const right = project(pixel(55,17))[0] - project(pixel(52,17))[0]
+    assert.ok(Math.max(left,right)/Math.min(left,right)<1.2)
+  }
+})
+
+test('a light fabric edge missed by the pose mask can be recovered without taking in the backdrop', () => {
+  const input = person()
+  const rgba = new Uint8ClampedArray(input.mask.length*4)
+  input.mask.forEach((a,i) => rgba.set(a ? [205,199,186,255] : [202,197,191,255], i*4))
+  for (let y=99;y<143;y++) input.mask.fill(0,pixel(61,y),pixel(65,y))
+  const result = refineMask(input,rgba)
+  assert.ok(result[pixel(63,120)]>160)
+  assert.ok(result[pixel(66,120)]<80)
+})
+
+test('an open stance clears background bridged by the mask while a skirt stays intact', () => {
+  const input = person()
+  const rgba = new Uint8ClampedArray(input.mask.length*4)
+  input.mask.forEach((a,i) => rgba.set(a ? [90,80,20,255] : [190,190,190,255],i*4))
+  for (let y=92;y<108;y++) input.mask.fill(255,pixel(45,y),pixel(52,y))
+  const gap = refineMask(input,rgba)
+  assert.ok(gap[pixel(48,100)]<60)
+  for (let y=92;y<140;y++) input.mask.fill(255,pixel(45,y),pixel(52,y))
+  const skirt = refineMask(input,rgba)
+  assert.equal(skirt[pixel(48,100)],255)
+})

@@ -12,7 +12,7 @@ export function usePoseOrder(selfie: string) {
     if (!selfie) return
 
     const job = new AbortController()
-    loadImage(selfie).then(image => analyzePerson(image, false, job.signal))
+    loadImage(selfie).then(image => analyzePerson(image, 'frame', job.signal))
       .catch(() => undefined)
       .then(frame => {
         if (job.signal.aborted) return

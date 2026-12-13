@@ -41,7 +41,7 @@
 .vf-inspect:has(:focus-visible) .result { outline: none }
 .vf-inspect > span {
   position: absolute;
-  bottom: 12px;
+  top: 12px;
   right: 12px;
   display: grid;
   place-items: center;

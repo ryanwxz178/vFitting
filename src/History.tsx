@@ -2,7 +2,8 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { Download, Images, Shirt, Trash2, ZoomIn, ZoomOut } from 'lucide-react'
 import { deleteLook, listLooks, type Look } from './storage'
 import { exportImage } from './native'
-import { PreviewButton } from './volume/Volume'
+import { InlineLive } from './live/Live'
+import { PreviewButtons, type Viewer } from './volume/Volume'
 import './result.css'
 
 function method(look: Look) {
@@ -55,7 +56,7 @@ export function History({ open }: {open: (look: Look) => void}) {
   </div>
 }
 
-function InspectPhoto({ src, alt }: {src: string; alt: string}) {
+function InspectPhoto({ src, alt, live }: {src: string; alt: string; live:boolean}) {
   const [zoom, setZoom] = useState(false)
   const viewport = useRef<HTMLDivElement>(null)
   const center = useRef([.5, .5])
@@ -75,7 +76,7 @@ function InspectPhoto({ src, alt }: {src: string; alt: string}) {
         onClick={e => {
           if (e.detail && drag.current?.moved) return
           const r = e.currentTarget.getBoundingClientRect()
-          const icon = r.right - e.clientX < 54 && r.bottom - e.clientY < 54
+          const icon = r.right - e.clientX < 54 && e.clientY - r.top < 54
           center.current = e.detail && !icon ? [(e.clientX - r.left) / r.width, (e.clientY - r.top) / r.height] : [.5, .5]
           setZoom(!zoom)
         }}
@@ -108,6 +109,7 @@ function InspectPhoto({ src, alt }: {src: string; alt: string}) {
         <img src={src} alt={alt} draggable={false}/>
       </button>
     </div>
+    {live && !zoom && <InlineLive src={src}/>}
     <span aria-hidden="true">{zoom ? <ZoomOut size={20}/> : <ZoomIn size={20}/>}</span>
   </div>
 }
@@ -115,7 +117,7 @@ function InspectPhoto({ src, alt }: {src: string; alt: string}) {
 type ResultProps = {
   look: Look
   saved: boolean
-  preview: () => void
+  preview: (viewer: Viewer) => void
   onDelete: () => void
   source?: {selfie: string; garment: string}
   onAnother?: () => void
@@ -141,8 +143,9 @@ export function Result({ look, saved, preview, onDelete, source, onAnother }: Re
 
   return <div className="vf-result">
     <div className="vf-photo-frame">
-      <InspectPhoto key={look.id + current} src={src} alt={current === 'tryon' ? look.pose + '试穿效果' : labels[current]}/>
-      {current === 'tryon' && !deleting && !working && <PreviewButton open={preview}/>}
+      <InspectPhoto key={look.id + current} src={src} live={look.version===2 && current==='tryon' && !deleting}
+        alt={current === 'tryon' ? look.pose + '试穿效果' : labels[current]}/>
+      {current === 'tryon' && !deleting && !working && <PreviewButtons src={look.image} open={preview}/>}
     </div>
     {comparison && <div className="vf-compare" role="group" aria-label="对比照片">
       {(['selfie', 'tryon', 'garment'] as const).map(key => <button key={key} type="button"
