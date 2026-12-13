@@ -1,8 +1,8 @@
-import { useEffect, useRef, useState, type ReactNode } from 'react'
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { createRoot } from 'react-dom/client'
 import {
   ArrowLeft, ChevronRight, CircleAlert, Eye, History as Clock, LoaderCircle, Plus,
-  RefreshCw, Settings as Gear, ShieldCheck, Sparkles, X, ScanLine, Check, Cable,
+  RefreshCw, Settings as Gear, ShieldCheck, Sparkles, X, ScanLine, Check, Cable, ArrowUpDown,
 } from 'lucide-react'
 import { type Slot, loadImage, jpeg, full } from './photos'
 import { inspect, checkService, edit, type Inspection } from './generate'
@@ -11,8 +11,10 @@ import { Preferences } from './Settings'
 import { PoseArt, PoseChoices, PoseLibrary, highlights, shortName, type Pose } from './Poses'
 import { History, Result } from './History'
 import { addLook, installId, readPreferences, type Look } from './storage'
-import { post } from './native'
+import { native, post } from './native'
 import { validProfile } from './profile'
+import { prioritize } from './framing'
+import { usePoseOrder } from './usePoseOrder'
 import './style.css'
 
 const titles = {
@@ -22,6 +24,12 @@ const titles = {
 }
 type Panel = keyof typeof titles
 const slots: Slot[] = ['selfie', 'garment']
+const defaults = { selfie: '/images/selfie.webp', garment: '/images/garment.webp' }
+const sampleHints = {
+  both: '未上传自拍和服装，将使用默认示例人物和服装。',
+  selfie: '未上传自拍，将使用默认示例人物试穿你选的衣服。',
+  garment: '未上传服装，将使用默认示例中的红色针织衫。',
+}
 
 function Sheet({ panel, close, back, children }: {panel: Panel; close: () => void; back: boolean; children: ReactNode}) {
   const ref = useRef<HTMLDialogElement>(null)
@@ -49,7 +57,7 @@ function PhotoTile({ slot, photo, select, clear }: {slot: Slot; photo: string; s
   const label = photo ? (slot === 'selfie' ? '更换自拍' : '更换服装') : titles[slot]
   return <div className={'tile ' + slot}>
     <button className="photo-button" aria-label={label} onClick={select}>
-      <img src={photo || '/images/' + slot + '.webp'} alt="" className={photo ? 'supplied' : ''} />
+      <img src={photo || defaults[slot]} alt="" className={photo ? 'supplied' : ''} />
       {!photo && <span className="tag">示例</span>}
       <span className="upload">{photo ? <RefreshCw size={16}/> : <Plus size={19} strokeWidth={2.4}/>}{label}</span>
     </button>
@@ -74,7 +82,7 @@ const issues = {
 type Service = 'connecting' | 'ready' | 'offline'
 const statusText = {connecting:'检查连接', ready:'Mac 已连接', offline:'连接 Mac'}
 
-function Progress({ stage, cancel }: {stage:number; cancel:()=>void}) {
+function Progress({ stage, hint, cancel }: {stage:number; hint?:string; cancel:()=>void}) {
   const [seconds, update] = useState(0)
   useEffect(() => {
     const start = Date.now()
@@ -82,6 +90,7 @@ function Progress({ stage, cancel }: {stage:number; cancel:()=>void}) {
     return () => clearInterval(timer)
   }, [])
   return <div className="progress-body">
+    {hint && <p className="note">{hint}</p>}
     <ol>{stages.map((name,i) => <li key={name} className={i < stage ? 'done' : i === stage ? 'current' : ''}>
       {i < stage ? <Check size={18}/> : i === stage ? <LoaderCircle className="spin" size={18}/> : <span/>}{name}
     </li>)}</ol>
@@ -94,7 +103,14 @@ function FittingRoom() {
   const [profile, setProfile] = useState(readPreferences)
   const complete = validProfile(profile)
   const [photos, setPhotos] = useState({ selfie: '', garment: '' })
+  // Resolve empty slots for this run without turning the examples into user uploads.
+  const sample = !photos.selfie && !photos.garment ? 'both' :
+    !photos.selfie ? 'selfie' : !photos.garment ? 'garment' : undefined
+  const hint = sample && sampleHints[sample]
+  const source = { selfie: photos.selfie || defaults.selfie, garment: photos.garment || defaults.garment }
   const [poses, setPoses] = useState<Pose[]>([])
+  const { priority, detecting, toggle } = usePoseOrder(photos.selfie)
+  const orderedPoses = useMemo(() => prioritize(poses, priority), [poses, priority])
   const [selected, setSelected] = useState<Pose>()
   const [loadError, setLoadError] = useState(false)
   const [panel, show] = useState<Panel>()
@@ -163,8 +179,7 @@ function FittingRoom() {
 
   function prepare() {
     if (!complete) return show('settings')
-    if (!photos.selfie) return show('selfie')
-    if (!photos.garment) return show('garment')
+    if (sample === 'both') return void run()
     show('confirm')
   }
 
@@ -188,7 +203,7 @@ function FittingRoom() {
         throw e
       }
       setStage(1)
-      const [selfie, garment] = await Promise.all([loadImage(photos.selfie), loadImage(photos.garment)])
+      const [selfie, garment] = await Promise.all([loadImage(source.selfie), loadImage(source.garment)])
       const report = agreed || await inspect({
         deviceId: installId(), profile, poseName,
         selfie: jpeg(selfie, full, 768, .85), garment: jpeg(garment, full, 768, .85),
@@ -198,19 +213,22 @@ function FittingRoom() {
         throw new Error(issues[report.issue])
       }
       const {kind,framing} = report
-      if (!agreed && (framing === 'face' || (framing === 'upper' && ['pants','dress','skirt','outfit'].includes(kind)))) {
+      if (!agreed && sample !== 'both' && (framing === 'face' || (framing === 'upper' && ['pants','dress','skirt','outfit'].includes(kind)))) {
         warn(report)
         show('advice')
         return
       }
       setStage(2)
       const poseImage = selected ? jpeg(await loadImage(selected.reference),full,1024,.94) : undefined
-      const image = await edit({profile, ...photos, kind, framing, poseId:selected?.id ?? 'original',poseImage}, post, signal)
+      const image = await edit({
+        profile, kind, framing, poseId: selected?.id ?? 'original', poseImage,
+        selfie: photos.selfie || jpeg(selfie), garment: photos.garment || jpeg(garment),
+      }, post, signal)
       setStage(3)
       const check = await loadImage(image)
       if (Math.min(check.naturalWidth,check.naturalHeight) < 512) throw new Error('返回的图片分辨率过低，请重试')
       if (signal.aborted) throw signal.reason
-      const item: Look = {id: Date.now(), image, pose: poseName, version:2}
+      const item: Look = {id: Date.now(), image, pose: poseName, version:2, sample}
       setLook(item)
       setInHistory(false)
       setSaved(await addLook(item).then(() => true).catch(() => false))
@@ -229,8 +247,13 @@ function FittingRoom() {
     }
   }
 
-  const featured = poses.slice(0, 7)
-  if (selected && !featured.includes(selected)) featured.splice(0, 1, selected)
+  useEffect(() => {
+    if (strip.current) strip.current.scrollLeft = 0
+  }, [photos.selfie, priority])
+
+  const featured = orderedPoses.slice(0, 7)
+  if (selected && !featured.includes(selected)) featured[featured.length - 1] = selected
+  const orderLabel = priority === 'upper' ? '半身优先' : priority === 'full' ? '全身优先' : '默认排序'
   return <>
     <header className="masthead">
       <div className="bar">
@@ -251,14 +274,21 @@ function FittingRoom() {
           {slots.map(slot => <PhotoTile key={slot} slot={slot} photo={photos[slot]} select={() => show(slot)} clear={() => setPhotos({...photos, [slot]: ''})}/>)}
           <span className="join"><Plus size={19} strokeWidth={2.5}/></span>
         </div>
-        <p className="selection-tip">{!photos.selfie ? '建议用正面半身或全身照，双手别挡住衣服。' : !photos.garment ? '选一件衣服，裁掉商品页的价格和文字。' : '换衣服可以沿用这张人像，点照片即可更换。'}</p>
+        <p className="selection-tip" id="photo-hint" aria-live="polite">
+          {hint || '换衣服可以沿用这张人像，点照片即可更换。'}
+          {sample === 'both' && '生成会使用 Mac 账号额度。'}
+        </p>
       </section>
       <section className="poses">
         <div className="heading">
           <h2>试穿姿势</h2>
-          {!loadError && <button onClick={() => show('poses')}>全部姿势<ChevronRight size={16}/></button>}
+          {!loadError && photos.selfie && <span className="pose-order" aria-live="polite">
+            {detecting ? '识别取景中…' :
+              <button onClick={toggle} aria-label={orderLabel + '，切换排序'}>{orderLabel}<ArrowUpDown size={13}/></button>}
+          </span>}
+          {!loadError && <button className="all-poses" onClick={() => show('poses')}>全部姿势<ChevronRight size={16}/></button>}
         </div>
-        <div className="strip" ref={strip}>
+        <div className="strip" ref={strip} data-priority={priority}>
           <button type="button" aria-label="原姿势" className="pose original" aria-pressed={!selected} onClick={() => setSelected(undefined)}>
             <span className="drawing">
               {photos.selfie ? <img src={photos.selfie} alt=""/> : <ScanLine size={33} strokeWidth={1.6}/>}
@@ -266,7 +296,7 @@ function FittingRoom() {
             </span>
             <span className="caption">原姿势</span>
           </button>
-          <PoseChoices poses={featured} selected={selected} choose={setSelected}/>
+          <PoseChoices compact poses={featured} selected={selected} choose={setSelected}/>
         </div>
         {loadError && <p className="selection-tip">姿势库加载失败，仍可保留原姿势试穿。</p>}
       </section>
@@ -279,7 +309,7 @@ function FittingRoom() {
         <span className={'edit' + (complete ? '' : ' unfilled')}>{complete ? '修改' : '去填写'}<ChevronRight size={17}/></span>
       </button>
       <div className="generate">
-        <button className="primary" onClick={prepare}><Sparkles size={21}/>生成试穿图</button>
+        <button className="primary" aria-describedby="photo-hint" onClick={prepare}><Sparkles size={21}/>生成试穿图</button>
         <div className="service-line">
           <button aria-label={statusText[service] + '，刷新服务状态'} className={'connection ' + service} onClick={() => { show('connection'); connect() }}><i/>{statusText[service]}</button>
           <button className="privacy" onClick={() => show('privacy')}><ShieldCheck size={14}/>照片和数据</button>
@@ -299,7 +329,7 @@ function FittingRoom() {
         close()
         notify(validProfile(profile) ? '设置已保存' : '已清除设置')
       }}/>}
-      {panel === 'poses' && <PoseLibrary poses={poses} selected={selected} choose={pose => {
+      {panel === 'poses' && <PoseLibrary poses={orderedPoses} selected={selected} choose={pose => {
         setSelected(pose)
         close()
         requestAnimationFrame(() => strip.current?.querySelector('[aria-pressed=true]')?.scrollIntoView({block: 'nearest', inline: 'center'}))
@@ -312,8 +342,10 @@ function FittingRoom() {
       </>}
       {panel === 'privacy' && <div className="help">
         <h3>保存在本机</h3>
-        <p>自拍和商品图仅在本次打开期间使用。身材数据和最近 12 张试穿图保留在本机，可分别在设置和试穿记录中删除。</p>
-        <h3>确认后才发送照片</h3>
+        <p>选好自拍后，手机在本地识别半身或全身并调整姿势顺序。不会为了排序上传照片或保存人体关键点。</p>
+        <p>{native && '拍照原图会自动保存到系统相册「vFitting」，可在相册中删除。'}用于试穿的自拍和商品图仅在本次打开期间使用。身材数据和最近 12 张试穿图保留在本机，可分别在设置和试穿记录中删除。</p>
+        <h3>何时发送照片</h3>
+        <p>两张照片都没上传时，点「生成试穿图」会直接用默认示例生成。只要有你自己的照片，我们都会先请你确认。</p>
         <p>PAX 的 DeepSeek 接收两张缩略图和姿势名称，检查取景和商品。随机应用标识用于管理额度。</p>
         <p>配对的 Mac 将两张处理后的照片、可选的姿势示意图和大致体型比例交给 OpenAI 的 Codex 生成试穿照。五项原始数值不上传。生成会使用 Mac 账号额度，电脑上的 Codex 也可能保留成图。</p>
         <p>请只上传有权使用的照片。商品截图建议裁掉地址、订单号和其他个人信息。</p>
@@ -322,15 +354,17 @@ function FittingRoom() {
       </div>}
       {panel === 'confirm' && <>
         <div className="review">
-          <img alt="自拍" src={photos.selfie}/><img alt="服装" src={photos.garment}/>
+          <img alt={photos.selfie ? '自拍' : '示例人物'} src={source.selfie}/>
+          <img alt={photos.garment ? '服装' : '示例服装'} src={source.garment}/>
           {selected && <span className="drawing"><PoseArt pose={selected}/></span>}
         </div>
+        {hint && <p className="sub">{hint}</p>}
         <h3>{selected ? '参考动作 · ' + poseName : '保留原姿势和背景'}</h3>
         <p className="sub">{selected ? '改变动作可能影响面部和衣服细节。' : '优先保留人脸、体态和其他穿搭。'}只拍到脸时，身体由 AI 补全。</p>
         <p className="note">PAX 的 DeepSeek 会检查两张缩略图。配对的 Mac 会把照片、姿势和大致体型交给 OpenAI 生成，使用 Mac 账号额度。身材原始数值留在本机。</p>
         <button className="primary" onClick={() => run()}>确认生成</button>
       </>}
-      {panel === 'progress' && <Progress stage={stage} cancel={() => task.current?.abort()}/>}
+      {panel === 'progress' && <Progress stage={stage} hint={hint} cancel={() => task.current?.abort()}/>}
       {panel === 'advice' && warning && <>
         <p className="sub">{warning.framing === 'face' ? '自拍只拍到了头肩，身体和穿着效果需要 AI 补全。建议换一张露出上身的照片。' : '照片里看不到完整的下半身。试穿这件衣服时，建议换成双脚也入镜的全身照。'}</p>
         <div className="actions">
@@ -354,7 +388,7 @@ function FittingRoom() {
         show('result')
       }}/>}
       {panel === 'result' && look && <Result look={look} saved={saved} onDelete={() => show('history')}
-        source={inHistory ? undefined : photos} onAnother={inHistory ? undefined : () => show('garment')}/>}
+        source={inHistory ? undefined : source} onAnother={inHistory ? undefined : () => show('garment')}/>}
     </Sheet>}
   </>
 }

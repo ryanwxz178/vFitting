@@ -20,7 +20,7 @@ final class AssetsClient extends WebViewClient {
     static final String HOST = "appassets.androidplatform.net";
     static final String HOME = "https://" + HOST + "/";
     private static final String POLICY =
-            "default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; "
+            "default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; worker-src 'self'; style-src 'self' 'unsafe-inline'; "
             + "img-src 'self' blob: data:; font-src 'self' data:; connect-src 'self' blob: data:; "
             + "manifest-src 'self'; frame-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'";
     private final AssetManager assets;
@@ -52,7 +52,8 @@ final class AssetsClient extends WebViewClient {
             headers.put("Content-Security-Policy", POLICY);
             headers.put("Cache-Control", "no-store");
             headers.put("X-Content-Type-Options", "nosniff");
-            return new WebResourceResponse(mime, mime.startsWith("image/") ? null : "UTF-8", 200,
+            boolean binary = mime.startsWith("image/") || file.endsWith(".wasm") || file.endsWith(".task");
+            return new WebResourceResponse(mime, binary ? null : "UTF-8", 200,
                     "OK", headers, stream);
         } catch (IOException error) {
             return missing(); // Never fetch a missing bundled file over the network.
@@ -63,6 +64,8 @@ final class AssetsClient extends WebViewClient {
         String ext = file.substring(file.lastIndexOf('.') + 1).toLowerCase(Locale.ROOT);
         switch (ext) {
             case "js": case "mjs": return "application/javascript";
+            case "wasm": return "application/wasm";
+            case "task": return "application/octet-stream";
             case "json": return "application/json";
             case "webmanifest": return "application/manifest+json";
             case "css": return "text/css";

@@ -77,9 +77,39 @@ async function prepare(page: Page) {
   await uploadPhotos(page)
 }
 
+async function chooseFromLibrary(page: Page, name: string) {
+  await button(page, '全部姿势').click()
+  const dialog = page.getByRole('dialog')
+  await dialog.getByLabel('搜索姿势').fill(name)
+  await dialog.getByRole('button', { name, exact: true }).click()
+  await expect(dialog).toHaveCount(0)
+  await expect(button(page, name)).toHaveAttribute('aria-pressed', 'true')
+}
+
 async function start(page: Page) {
   await button(page, '生成试穿图').click()
   await button(page, '确认生成').click()
+}
+
+// Resizing and JPEG compression can change the bytes. Compare decoded thumbnails
+// so the test still catches a swapped source or a default replacing an upload.
+async function expectSamePhoto(page: Page, actual: string, expected: string) {
+  if (actual === expected) return
+  const difference = await page.evaluate(async ([a, b]) => {
+    async function thumbnail(src: string) {
+      const img = new Image()
+      img.src = src
+      await img.decode()
+      const canvas = document.createElement('canvas')
+      canvas.width = canvas.height = 20
+      const ctx = canvas.getContext('2d')!
+      ctx.drawImage(img, 0, 0, 20, 20)
+      return ctx.getImageData(0, 0, 20, 20).data
+    }
+    const [left, right] = await Promise.all([thumbnail(a), thumbnail(b)])
+    return left.reduce((sum, byte, i) => sum + Math.abs(byte - right[i]), 0) / left.length
+  }, [actual, expected])
+  expect(difference).toBeLessThan(8)
 }
 
 async function retry(page: Page) {
@@ -107,7 +137,8 @@ test('从旧版升级时保留五项身材数据并移除旧模型配置', async
   expect(await page.evaluate(() => sessionStorage.getItem('vf.key'))).toBeNull()
 })
 
-test('身材信息缺失或越界时无法保存，也不会发起生成', async ({ page, api }) => {
+test('即便有默认示例，身材信息缺失或越界时也无法保存或生成', async ({ page, api }) => {
+  await expect(page.locator('.material .selection-tip')).toContainText('默认示例')
   await button(page, '生成试穿图').click()
   const dialog = page.getByRole('dialog')
   await expect(dialog).toBeVisible()
@@ -126,6 +157,78 @@ test('身材信息缺失或越界时无法保存，也不会发起生成', async
   expect(paths(api.calls)).toEqual([statusPath])
 })
 
+for (const [scenario, uploaded, pose] of [
+  ['未上传时用两张默认图直接生成原姿势', null, '原姿势'],
+  ['未上传时用两张默认图直接生成所选姿势', null, '回眸'],
+  ['只上传自拍时确认后补默认服装', 'selfie', '回眸'],
+  ['只上传服装时确认后补默认自拍', 'garment', '原姿势'],
+] as const) {
+  test(scenario + '，对比和历史标明示例', async ({ page, api }) => {
+    const dialog = page.getByRole('dialog')
+    const sources = { selfie: '/images/selfie.webp', garment: '/images/garment.webp' }
+    await expect(page.locator('.material .selection-tip')).toContainText('默认示例')
+    if (uploaded) {
+      await button(page, uploaded === 'selfie' ? '上传自拍' : '上传服装').click()
+      await album(page).setInputFiles('public/images/tryon-pose.jpg')
+      await button(page, '使用照片').click()
+      sources[uploaded] = (await page.locator('.photos .supplied').getAttribute('src'))!
+    }
+    if (pose === '回眸') await chooseFromLibrary(page, pose)
+    await expect(button(page, pose)).toHaveAttribute('aria-pressed', 'true')
+
+    // A missing profile must intercept both the direct and confirmation paths.
+    await button(page, '生成试穿图').click()
+    await expect(dialog.getByLabel('身高', { exact: true })).toBeVisible()
+    await fillProfile(page)
+    expect(paths(api.calls)).toEqual([statusPath])
+    await button(page, '生成试穿图').click()
+    if (uploaded) {
+      await expect(dialog).toContainText('默认示例')
+      await expect(button(page, '确认生成')).toBeVisible()
+      expect(paths(api.calls)).toEqual([statusPath])
+      await button(page, '确认生成').click()
+    }
+    await expect(button(page, '保存图片')).toBeVisible()
+    await expect(dialog).toContainText('示例')
+    expect(paths(api.calls)).toEqual([statusPath, statusPath, inspectPath, editPath])
+    const { content } = bodyFor(api.calls, inspectPath).messages[0]
+    const edit = bodyFor(api.calls, editPath)
+    expect(content[0].text).toContain(pose)
+    expect(edit.poseId).toBe(pose === '原姿势' ? 'original' : 'full_single_P017')
+    if (pose === '原姿势') expect(edit).not.toHaveProperty('poseImage')
+    else expect(edit.poseImage).toMatch(/^data:image\/jpeg;base64,/)
+    const result = dialog.locator('.result img')
+    for (const [slot, index, tab] of [['selfie', 1, '原照'], ['garment', 2, '商品图']] as const) {
+      const preview = content[index].image_url.url
+      expect(preview).toMatch(/^data:image\/jpeg;base64,/)
+      expect(edit[slot]).toMatch(/^data:image\/jpeg;base64,/)
+      await expectSamePhoto(page, preview, sources[slot])
+      await expectSamePhoto(page, edit[slot], sources[slot])
+      if (slot === uploaded) expect(edit[slot] === sources[slot]).toBe(true)
+      await button(page, tab).click()
+      await expectSamePhoto(page, (await result.getAttribute('src'))!, sources[slot])
+    }
+    await button(page, 'AI 试穿').click()
+    expect((await result.getAttribute('src')) === image).toBe(true)
+    await button(page, '关闭').click()
+    await expect(page.locator('.photos .supplied')).toHaveCount(uploaded ? 1 : 0)
+    for (const slot of ['selfie', 'garment'] as const) {
+      const tile = page.locator('.photos .' + slot + ' img')
+      expect((await tile.getAttribute('src')) === sources[slot]).toBe(true)
+    }
+    await page.reload()
+    await button(page, '试穿记录').click()
+    await expect(dialog.locator('.looks button')).toHaveCount(1)
+    await expect(dialog.locator('.looks button')).toContainText('示例')
+    await expect(dialog.locator('.looks button')).toContainText(pose)
+    await dialog.locator('.looks button').click()
+    await expect(dialog).toContainText('示例')
+    await expect(button(page, '原照')).toHaveCount(0)
+    await expect(button(page, '商品图')).toHaveCount(0)
+    expect((await result.getAttribute('src')) === image).toBe(true)
+  })
+}
+
 test('损坏的自拍文件可在原弹窗内重新选择', async ({ page }) => {
   await button(page, '上传自拍').click()
   await album(page).setInputFiles({ name: 'broken.jpg', mimeType: 'image/jpeg', buffer: Buffer.from('invalid') })
@@ -140,13 +243,14 @@ test('上传、选姿势、确认、对比、下载和重新打开本机记录',
   await fillProfile(page)
   await page.reload()
   await uploadPhotos(page)
-  await button(page, '回眸').click()
+  await chooseFromLibrary(page, '回眸')
   const photos = await page.locator('.photos .supplied').evaluateAll(nodes => nodes.map(img => img.getAttribute('src')!))
   expect(photos).toHaveLength(2)
   await button(page, '生成试穿图').click()
   const dialog = page.getByRole('dialog')
   await expect(button(page, '确认生成')).toBeVisible()
   await expect(dialog).not.toContainText(/API Key|密钥|模型设置|Gemini|Seedream/i)
+  await expect(dialog).not.toContainText('默认示例')
   expect(paths(api.calls)).toEqual([statusPath, statusPath])
   await button(page, '确认生成').click()
   await expect(button(page, '保存图片')).toBeVisible()
@@ -212,6 +316,7 @@ test('上传、选姿势、确认、对比、下载和重新打开本机记录',
   await button(page, '试穿记录').click()
   await expect(dialog.locator('.looks img')).toHaveCount(1)
   await expect(dialog).toContainText('回眸')
+  await expect(dialog.locator('.looks button')).not.toContainText('示例')
   expect((await dialog.locator('.looks img').getAttribute('src')) === image).toBe(true)
   await dialog.locator('.looks button').click()
   await expect(button(page, '保存图片')).toBeVisible()
@@ -282,6 +387,9 @@ test('浏览器取消会中止编辑，超时可重试', async ({ page, api }) =
   await prepare(page)
   await start(page)
   await expect.poll(() => edits.length).toBe(1)
+  const progress = page.getByRole('dialog')
+  await expect(progress.getByRole('status')).toContainText('秒')
+  await expect(progress.getByRole('button', { name: '取消生成' })).toBeEnabled()
   const aborted = page.waitForEvent('requestfailed', req => new URL(req.url()).pathname === editPath)
   await button(page, '取消生成').click()
   await aborted
@@ -293,6 +401,107 @@ test('浏览器取消会中止编辑，超时可重试', async ({ page, api }) =
   expect(edits).toHaveLength(3)
   const inspections = api.calls.filter(req => new URL(req.url()).pathname === inspectPath)
   expect(new Set(inspections.map(req => req.postDataJSON().deviceId)).size).toBe(1)
+})
+
+test('本机识别半身和全身，切换照片保留手选姿势，移除后恢复初始排序', async ({ page, api }) => {
+  test.setTimeout(45_000)
+  // Use actual uploads and the on-device classifier. The remote inspection fixture
+  // has no role in choosing suggestions, and no photos may leave the device here.
+  const strip = page.locator('.strip')
+  const poses = strip.locator('.pose')
+  await expect(poses.nth(1)).toBeVisible()
+  const originalOrder = await poses.evaluateAll(items => items.map(item => item.getAttribute('aria-label')))
+  const originalPriority = await strip.getAttribute('data-priority')
+  expect(originalOrder[0]).toBe('原姿势')
+
+  async function usePhoto(action: string, file: string, frame: 'upper' | 'full') {
+    await button(page, action).click()
+    await album(page).setInputFiles('public/images/' + file)
+    await button(page, '使用照片').click()
+    await expect(page.getByRole('dialog')).toHaveCount(0)
+    await expect(strip).toHaveAttribute('data-priority', frame, { timeout: 15_000 })
+    await expect(poses.first()).toHaveAttribute('aria-label', '原姿势')
+    const suggestions = strip.locator('.pose:not([aria-label="原姿势"]):not([aria-pressed=true])')
+    await expect.poll(() => suggestions.evaluateAll(items => [...new Set(items.map(item => item.getAttribute('data-frame')))]))
+      .toEqual([frame])
+  }
+
+  async function checkLibrary(first: 'upper' | 'full') {
+    await button(page, '全部姿势').click()
+    const dialog = page.getByRole('dialog')
+    const items = dialog.locator('.pose:not([aria-label="原姿势"])')
+    await expect(items).toHaveCount(98)
+    const upper = Array(25).fill('upper'), full = Array(73).fill('full')
+    expect(await items.evaluateAll(list => list.map(item => item.getAttribute('data-frame'))))
+      .toEqual(first === 'upper' ? [...upper, ...full] : [...full, ...upper])
+    await dialog.getByRole('button', { name: '关闭' }).click()
+  }
+
+  await usePhoto('上传自拍', 'selfie.webp', 'upper')
+  await expect(button(page, '原姿势')).toHaveAttribute('aria-pressed', 'true')
+  await checkLibrary('upper')
+  await button(page, '半身优先，切换排序').click()
+  await expect(poses.nth(1)).toHaveAttribute('data-frame', 'full')
+  await checkLibrary('full')
+  await button(page, '全身优先，切换排序').click()
+  await chooseFromLibrary(page, '胸前双手比心')
+
+  await usePhoto('更换自拍', 'tryon-pose.jpg', 'full')
+  await expect(strip.locator('.pose[aria-pressed=true]')).toHaveCount(1)
+  await expect(button(page, '胸前双手比心')).toHaveAttribute('aria-pressed', 'true')
+  await expect(button(page, '胸前双手比心')).toHaveAttribute('data-frame', 'upper')
+  await checkLibrary('full')
+
+  await button(page, '原姿势').click()
+  await expect(poses.nth(1)).toHaveAttribute('data-frame', 'full')
+  await button(page, '移除自拍').click()
+  await expect(button(page, '上传自拍')).toBeVisible()
+  await expect.poll(() => strip.getAttribute('data-priority')).toBe(originalPriority)
+  await expect.poll(() => poses.evaluateAll(items => items.map(item => item.getAttribute('aria-label')))).toEqual(originalOrder)
+  await expect(button(page, '原姿势')).toHaveAttribute('aria-pressed', 'true')
+  expect(paths(api.calls)).toEqual([statusPath])
+})
+
+test('本地识别不可用时可手动排序，换衣服不重置，移除自拍后清除优先级', async ({ page, context, api }) => {
+  await context.route('**/models/pose_landmarker_lite.task', route => route.abort())
+  const strip = page.locator('.strip')
+  await button(page, '上传自拍').click()
+  await album(page).setInputFiles('public/images/selfie.webp')
+  await button(page, '使用照片').click()
+  await button(page, '默认排序，切换排序').click()
+  await expect(strip).toHaveAttribute('data-priority', 'upper')
+  await button(page, '上传服装').click()
+  await album(page).setInputFiles('public/images/garment.webp')
+  await button(page, '使用照片').click()
+  await expect(strip).toHaveAttribute('data-priority', 'upper')
+  await button(page, '移除自拍').click()
+  await expect(strip).not.toHaveAttribute('data-priority', /.+/)
+  await expect(page.locator('.pose-order')).toHaveCount(0)
+  expect(paths(api.calls)).toEqual([statusPath])
+})
+
+test('识别中移除自拍，不让迟到的结果改变姿势列表', async ({ page, context, api }) => {
+  let release!: () => void
+  const held = new Promise<void>(resolve => { release = resolve })
+  const started = page.waitForRequest('**/models/pose_landmarker_lite.task')
+  await context.route('**/models/pose_landmarker_lite.task', async route => {
+    await held
+    await route.continue()
+  })
+  try {
+    await button(page, '上传自拍').click()
+    await album(page).setInputFiles('public/images/selfie.webp')
+    await button(page, '使用照片').click()
+    await started
+    await expect(page.locator('.pose-order')).toHaveText('识别取景中…')
+    await button(page, '移除自拍').click()
+  } finally {
+    release()
+  }
+  await expect(page.locator('.pose-order')).toHaveCount(0)
+  await expect(page.locator('.strip')).not.toHaveAttribute('data-priority', /.+/)
+  await expect(page.locator('.strip .pose').nth(1)).toHaveAttribute('data-frame', 'full')
+  expect(paths(api.calls)).toEqual([statusPath])
 })
 
 test('完整姿势库可分类、搜索，并能把非常用姿势带回首页', async ({ page }) => {
@@ -318,10 +527,10 @@ test('完整姿势库可分类、搜索，并能把非常用姿势带回首页',
 test('商品截图可裁剪并移除，确认前不会发送照片', async ({ page, api }) => {
   await button(page, '设置').click()
   await fillProfile(page)
-  await button(page, '生成试穿图').click()
+  await button(page, '上传自拍').click()
   await album(page).setInputFiles('public/images/selfie.webp')
   await button(page, '使用照片').click()
-  await button(page, '生成试穿图').click()
+  await button(page, '上传服装').click()
   await album(page).setInputFiles('public/images/garment.webp')
   const box = page.locator('.crop-area')
   await expect(box).toBeVisible()

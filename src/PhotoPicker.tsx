@@ -1,5 +1,6 @@
 import { useRef, useState, type PointerEvent } from 'react'
 import { Camera, ImagePlus, RotateCcw } from 'lucide-react'
+import { native } from './native'
 import { full, jpeg, preparePhoto, type Crop, type Slot } from './photos'
 
 type Drag = { kind: string; box: Crop; x: number; y: number }
@@ -80,6 +81,7 @@ export function PhotoPicker({ slot, onSave }: {slot: Slot; onSave: (image: strin
           onChange={e => select(e.currentTarget)} disabled={reading} />
       </label>)}
     </div>
+    {native && <p className="note">确认拍照后，原图会自动保存到系统相册「vFitting」。</p>}
     {reading && <p className="sub">正在处理图片…</p>}
     {error && <p role="alert">{error}</p>}
   </>

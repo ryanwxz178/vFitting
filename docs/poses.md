@@ -19,6 +19,19 @@
 | 扭身 | 3 |
 | 可爱 | 25 |
 
+## 按自拍取景排序
+
+「原姿势」固定在首页第一位。选好或重新裁剪自拍后，首页和「全部姿势」优先展示匹配取景的动作，保留每组原有的顺序。已选的动作会留在首页。更换商品不触发重排，移除自拍会恢复初始顺序。
+
+<p>
+  <img width="37%" src="screens/upper.jpg" alt="上传半身照后优先显示手势">
+  <img width="37%" src="screens/full.jpg" alt="上传全身照后优先显示全身动作">
+</p>
+
+手机使用 [MediaPipe Pose Landmarker](https://developers.google.com/edge/mediapipe/solutions/vision/pose_landmarker?tab=Web) 识别人体关键点。只计算一次，完成后关闭识别线程，不保留关键点。检测到头部或肩膀后，根据膝盖、脚踝和足部的位置与可见度判断取景。头肩照归入半身组。腿脚被遮挡时可能误判，点「半身优先」或「全身优先」可改顺序。未识别出人物时，点「默认排序」可手动选择。
+
+随包提供 [Pose Landmarker Lite float16 v1](https://huggingface.co/litert-community/MediaPipe-PoseLandmarker-Lite) 和[许可文件](../public/models/LICENSE.txt)。模型取自 `expo-mediapipe-pose@0.5.2` 随附的原始文件，SHA-256 与上游公布的 `59929e1d1ee95287735ddd833b19cf4ac46d29bc7afddbbf6753c459690d574a` 一致，单元测试会校验该值。运行时脚本和 WebAssembly 由 Vite 从锁定版本的 `@mediapipe/tasks-vision` 打包。
+
 ## 姿势参考图
 
 上游[ギア的姿势库](https://ai-pose-gallery.pages.dev/)在「注意点」中列出图片使用限制，包括禁止批量下载、转载和用于表现真实人物或未成年人。vFitting 只使用上述动作文本，按文字描述独立绘制 98 张矢量示意图。应用不下载、打包或引用该图库的图像。示意图表达主体动作，肢体细节、比例与参考项目图像可能有差异。

@@ -27,9 +27,9 @@ android {
         applicationId = "com.vfitting.app"
         minSdk = 29
         targetSdk = 35
-        versionCode = 3
+        versionCode = 5
         testInstrumentationRunner = "com.vfitting.app.TryOnLive"
-        versionName = "2.0.0"
+        versionName = "2.0.2"
     }
 
     compileOptions {

@@ -5,7 +5,14 @@ import { exportImage } from './native'
 import './result.css'
 
 function method(look: Look) {
-  return 'version' in look && look.version === 2 ? 'AI 试穿' : '旧版拼贴'
+  return look.version === 2 ? 'AI 试穿' : '旧版拼贴'
+}
+
+function sourceLabel(look: Look) {
+  if (look.sample === 'both') return '默认示例'
+  if (look.sample === 'selfie') return '示例人物'
+  if (look.sample === 'garment') return '示例服装'
+  return method(look)
 }
 
 const timestamp = new Intl.DateTimeFormat('zh-CN', {
@@ -41,7 +48,7 @@ export function History({ open }: {open: (look: Look) => void}) {
       {looks.map(look => <button key={look.id} type="button" onClick={() => open(look)}>
         <img src={look.image} alt="" loading="lazy" decoding="async"/>
         <strong title={look.pose}>{look.pose}</strong>
-        <small>{method(look)}<time dateTime={new Date(look.id).toISOString()}>{timestamp.format(look.id)}</time></small>
+        <small>{sourceLabel(look)}<time dateTime={new Date(look.id).toISOString()}>{timestamp.format(look.id)}</time></small>
       </button>)}
     </div>
   </div>
@@ -139,7 +146,7 @@ export function Result({ look, saved, onDelete, source, onAnother }: ResultProps
     </div>}
     <div className="vf-caption">
       <div>
-        <h3>{deleting ? '删除这张试穿记录？' : <>{!comparison && method(look) + ' · '}{look.pose}</>}</h3>
+        <h3>{deleting ? '删除这张试穿记录？' : <>{(!comparison || look.sample) && sourceLabel(look) + ' · '}{look.pose}</>}</h3>
         <p role="status">{message || (deleting ? '已保存到相册的图片不受影响。' :
           saved ? '效果仅供参考，尺码请以商品信息为准。' : '未写入本机记录，请先保存试穿图。')}</p>
       </div>

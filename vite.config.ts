@@ -35,6 +35,8 @@ export default defineConfig({
     configurePreviewServer(server) { server.middlewares.use(studio) },
   }],
   build: { target: ['chrome100', 'safari16'] },
+  worker: { format: 'es' },
+  optimizeDeps: { include: ['@mediapipe/tasks-vision'] },
   server: {
     fs: { deny: ['.env','.env.*','**/*.{crt,pem,key}','**/.git/**','**/.tryon-local/**','**/vf-pair.txt','**/tmp/**','**/android/**','**/artifacts/**'] },
     proxy: {

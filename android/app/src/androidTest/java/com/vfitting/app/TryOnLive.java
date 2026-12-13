@@ -2,21 +2,33 @@ package com.vfitting.app;
 
 import android.app.Activity;
 import android.app.Instrumentation;
+import android.content.ContentResolver;
+import android.content.ContentUris;
 import android.content.Context;
 import android.content.ContextWrapper;
+import android.database.Cursor;
 import android.graphics.BitmapFactory;
+import android.net.Uri;
 import android.os.Bundle;
+import android.os.Environment;
+import android.os.FileUtils;
 import android.os.Handler;
 import android.os.Looper;
 import android.os.SystemClock;
+import android.provider.MediaStore;
+import android.provider.MediaStore.Images.Media;
 import android.util.Base64;
+import android.webkit.JavascriptInterface;
 import android.webkit.WebSettings;
 import android.webkit.WebView;
 
+import org.json.JSONObject;
 import org.json.JSONTokener;
 
+import java.io.BufferedInputStream;
 import java.io.ByteArrayOutputStream;
 import java.io.File;
+import java.io.FileInputStream;
 import java.io.FileOutputStream;
 import java.io.InputStream;
 import java.security.KeyStore;
@@ -27,13 +39,21 @@ import java.util.concurrent.TimeUnit;
 public final class TryOnLive extends Instrumentation {
     private WebView web;
     private boolean connectionOnly;
+    private boolean albumOnly;
+    private boolean useDefaults;
+    private boolean posesOnly;
+    private volatile boolean unexpectedRequest;
     private NativeBridge bridge;
     private String state = "start";
 
     @Override public void onCreate(Bundle args) {
         super.onCreate(args);
-        connectionOnly = args != null && "connection".equals(args.getString("VFITTING_LIVE"));
-        if (!connectionOnly && (args == null || !"yes".equals(args.getString("VFITTING_LIVE")))) {
+        String mode = args == null ? null : args.getString("VFITTING_LIVE");
+        connectionOnly = "connection".equals(mode);
+        albumOnly = "album".equals(mode);
+        useDefaults = "defaults".equals(mode);
+        posesOnly = "poses".equals(mode);
+        if (!connectionOnly && !albumOnly && !useDefaults && !posesOnly && !"yes".equals(mode)) {
             finish(Activity.RESULT_CANCELED, message("skipped: VFITTING_LIVE not enabled"));
             return;
         }
@@ -46,8 +66,81 @@ public final class TryOnLive extends Instrumentation {
         return b;
     }
 
+    // Run without WebView, camera, profiles, or a network connection. Only use
+    // the item URI returned by this insert, never a collection or name lookup.
+    private String testAlbum() throws Exception {
+        state = "album fixture";
+        Context target = getTargetContext();
+        ContentResolver resolver = target.getContentResolver();
+        String asset = "images/tryon.jpg";
+        File capture = File.createTempFile("vf-album-", ".jpg", target.getCacheDir());
+        try {
+            long size;
+            try (InputStream input = target.getAssets().open(asset);
+                 FileOutputStream output = new FileOutputStream(capture)) {
+                size = FileUtils.copy(input, output);
+            }
+            if (size == 0) throw new IllegalStateException();
+            state = "album saveCapture";
+            Uri item = null;
+            try {
+                try (FileInputStream photo = new FileInputStream(capture)) {
+                    Uri inserted = Album.saveCapture(resolver, photo);
+                    long id = ContentUris.parseId(inserted);
+                    Uri collection = Media.getContentUri(MediaStore.getVolumeName(inserted));
+                    if (id <= 0 || !ContentUris.withAppendedId(collection, id).equals(inserted))
+                        throw new IllegalStateException();
+                    item = inserted;
+                }
+                state = "album path and publication";
+                String path = Environment.DIRECTORY_PICTURES + "/vFitting";
+                String[] fields = { Media.RELATIVE_PATH, Media.IS_PENDING, Media.MIME_TYPE };
+                try (Cursor row = resolver.query(item, fields, null, null, null)) {
+                    if (row == null || row.getCount() != 1 || !row.moveToFirst())
+                        throw new IllegalStateException();
+                    String actual = row.getString(0);
+                    if ((!path.equals(actual) && !(path + "/").equals(actual)) ||
+                            row.getInt(1) != 0 || !"image/jpeg".equals(row.getString(2)))
+                        throw new IllegalStateException();
+                }
+                state = "album original bytes";
+                try (InputStream expected = new BufferedInputStream(target.getAssets().open(asset));
+                     InputStream actual = new BufferedInputStream(resolver.openInputStream(item))) {
+                    for (long i = 0; i < size; i++) {
+                        int b = expected.read();
+                        if (b < 0 || b != actual.read()) throw new IllegalStateException();
+                    }
+                    if (expected.read() != -1 || actual.read() != -1) throw new IllegalStateException();
+                }
+                return "PASS album " + path + " " + size + " bytes identical, test item removed";
+            } finally {
+                if (item != null) {
+                    String step = state;
+                    state = "album MediaStore cleanup";
+                    if (resolver.delete(item, null, null) != 1) throw new IllegalStateException();
+                    state = step;
+                }
+            }
+        } finally {
+            if (!capture.delete()) {
+                state = "album fixture cleanup";
+                throw new IllegalStateException();
+            }
+        }
+    }
+
+    // Pose ordering must work without the Mac or PAX. Resolve the startup probe
+    // as offline and fail the test on any attempted model call.
+    public final class OfflineBridge {
+        @JavascriptInterface public void post(String id, String url, String headers, String body) {
+            if (!"https://127.0.0.1:43991/v1/status".equals(url)) unexpectedRequest = true;
+            web.post(() -> web.evaluateJavascript("window.vfReply(" + JSONObject.quote(id) + ",0,'')", null));
+        }
+        @JavascriptInterface public void cancel(String id) {}
+    }
+
     private void init() {
-        WebView.setDataDirectorySuffix("vf_live_test");
+        WebView.setDataDirectorySuffix(posesOnly ? "vf_pose_test" : "vf_live_test");
         Context target = getTargetContext();
         Handler main = new Handler(Looper.getMainLooper());
         web = new WebView(target) {
@@ -65,8 +158,11 @@ public final class TryOnLive extends Instrumentation {
             @Override public Context getApplicationContext() { return this; }
             @Override public boolean deleteSharedPreferences(String name) { return false; }
         };
-        bridge = new NativeBridge(isolated, web);
-        web.addJavascriptInterface(bridge, "VFNative");
+        if (posesOnly) web.addJavascriptInterface(new OfflineBridge(), "VFNative");
+        else {
+            bridge = new NativeBridge(isolated, web);
+            web.addJavascriptInterface(bridge, "VFNative");
+        }
         web.loadUrl(AssetsClient.HOME);
     }
 
@@ -104,11 +200,14 @@ public final class TryOnLive extends Instrumentation {
     }
 
     private String test() throws Exception {
+        if (albumOnly) return testAlbum();
         // The production bridge removes one obsolete Keystore entry at startup.
         // Do not instantiate it on a device where that entry still exists.
-        KeyStore keys = KeyStore.getInstance("AndroidKeyStore");
-        keys.load(null);
-        if (keys.containsAlias("vfitting.service")) return "failed: legacy key exists";
+        if (!posesOnly) {
+            KeyStore keys = KeyStore.getInstance("AndroidKeyStore");
+            keys.load(null);
+            if (keys.containsAlias("vfitting.service")) return "failed: legacy key exists";
+        }
         String script;
         try (InputStream in = getContext().getAssets().open("live.js")) {
             ByteArrayOutputStream data = new ByteArrayOutputStream();
@@ -136,12 +235,15 @@ public final class TryOnLive extends Instrumentation {
         while (SystemClock.elapsedRealtime() < deadline) {
             if (!installed) {
                 if ("mounted".equals(eval("document.querySelector('.generate') ? 'mounted' : 'waiting'"))) {
-                    if (!"ready".equals(eval(script))) return "failed: live.js";
+                    if (!"ready".equals(eval("window.vfUseDefaults = " + useDefaults
+                            + "; window.vfPosesOnly = " + posesOnly + ";\n" + script))) return "failed: live.js";
                     installed = true;
                 }
             } else {
                 String next = eval("window.vfLiveTick()");
-                if (next.startsWith("done:")) return save(Integer.parseInt(next.substring(5)));
+                if (posesOnly && unexpectedRequest) return "failed: unexpected model request in offline mode";
+                if (posesOnly && "poses:done".equals(next)) return "PASS offline pose priority upper then full, strip and library";
+                if (!posesOnly && next.startsWith("done:")) return save(Integer.parseInt(next.substring(5)));
                 if (next.startsWith("failed:")) return next;
                 if (!next.equals(state)) {
                     state = next;

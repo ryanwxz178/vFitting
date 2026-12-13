@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { Check, Search, X } from 'lucide-react'
+import { poseFrame } from './framing'
 
 export type Pose = { id: string; name: string; category: string; thumb: string; reference: string; prompt: string }
 const art = [
@@ -8,6 +9,13 @@ const art = [
 ] as const
 
 export const highlights = art.map(([n]) => 'full_single_P' + String(n).padStart(3, '0'))
+
+// The narrow home cards have room for four Chinese characters. Keep full
+// gesture names for accessibility, search, confirmation and the library.
+const gestures: Record<string, string> = {
+  upper80v2_P001: '胸前比心', upper80v2_P002: '头顶比心', upper80v2_P003: '指尖比心',
+  upper80v2_P004: '双剪刀手', upper80v2_P005: '反剪刀手', upper80v2_P006: '握拳贴脸',
+}
 
 export function shortName(pose: Pose) {
   return art[highlights.indexOf(pose.id)]?.[1] || pose.name
@@ -23,17 +31,17 @@ export function PoseArt({ pose }: {pose: Pose}) {
 
 type ChooseProps = { poses: Pose[]; selected?: Pose; choose: (pose: Pose) => void }
 
-export function PoseChoices({ poses, selected, choose }: ChooseProps) {
+export function PoseChoices({ poses, selected, choose, compact }: ChooseProps & { compact?: boolean }) {
   return poses.map(pose => {
     const name = shortName(pose)
     const active = selected?.id === pose.id
     return <button key={pose.id} type="button" aria-label={name} aria-pressed={active}
-      className="pose" onClick={() => choose(pose)} title={pose.name}>
+      className="pose" data-frame={poseFrame(pose)} onClick={() => choose(pose)} title={pose.name}>
       <span className="drawing">
         <PoseArt pose={pose}/>
         {active && <span className="picked"><Check size={12} strokeWidth={3.5}/></span>}
       </span>
-      <span className="caption">{name}</span>
+      <span className="caption">{compact ? gestures[pose.id] || name : name}</span>
     </button>
   })
 }
