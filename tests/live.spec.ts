@@ -40,9 +40,43 @@ const test = base.extend<{ calls: string[] }>({
 
 test.use({ serviceWorkers: 'block', reducedMotion: 'no-preference' })
 
-async function openLive(page: Page) {
-  await expect(button(page, '3D 预览')).toBeVisible()
-  await button(page, '3D Live').click()
+async function expectPhotoControls(page: Page) {
+  const preview = button(page, '3D 预览')
+  await expect(preview).toBeVisible()
+  await expect(page.getByRole('button', { name: '3D Live', exact: true, includeHidden: true })).toHaveCount(0)
+  await expect(page.locator('.vf-photo-frame img')).toBeVisible()
+  await preview.scrollIntoViewIfNeeded()
+  const placement = await preview.evaluate(el => {
+    const photo = el.closest('.vf-photo-frame')!.getBoundingClientRect()
+    const box = el.getBoundingClientRect()
+    // Hit-test the former button's center, including any transparent overlay.
+    const target = document.elementFromPoint(photo.right - 60, photo.bottom - 32)
+    return {
+      right: (box.right - photo.left) / photo.width,
+      top: (box.top - photo.top) / photo.height,
+      hitsPhoto: !!target?.closest('img.example, .result'),
+    }
+  })
+  expect(placement.right).toBeLessThan(1 / 3)
+  expect(placement.top).toBeGreaterThan(2 / 3)
+  expect(placement.hitsPhoto).toBe(true)
+}
+
+async function holdLiveSwitch(page: Page, clockPaused: boolean) {
+  await expectPhotoControls(page)
+  await page.locator('.vf-live-switch').hover()
+  await page.mouse.down()
+  try {
+    if (clockPaused) await page.clock.runFor(500)
+    // Opening on the hold must not depend on the click generated on release.
+    await expect(button(page, '返回照片')).toBeVisible()
+  } finally {
+    await page.mouse.up()
+  }
+}
+
+async function openLive(page: Page, clockPaused = false) {
+  await holdLiveSwitch(page, clockPaused)
   const canvas = page.locator('canvas.vf-live-canvas[data-ready=true]')
   await expect(canvas).toBeVisible({ timeout: 12_000 })
   await expect(page.locator('canvas.vf-volume-canvas')).toHaveCount(0)
@@ -55,8 +89,7 @@ async function backToPhoto(page: Page, photo: Locator, expected: string) {
   await expect(page.locator('canvas.vf-live-canvas')).toHaveCount(0)
   await expect(photo).toBeVisible()
   expect((await photo.getAttribute('src')) === expected).toBe(true)
-  await expect(button(page, '3D 预览')).toBeVisible()
-  await expect(button(page, '3D Live')).toBeVisible()
+  await expectPhotoControls(page)
 }
 
 // Sample only the center of the compositor output so changing controls and focus rings don't count as motion.
@@ -79,7 +112,8 @@ test('示例会自动播放一次，拖动松手回到原位，长按可重播�
   await page.clock.pauseAt(new Date(now.getTime()+1000))
   await page.goto('/')
   await button(page, '查看示例').click()
-  const canvas = await openLive(page)
+  await expect(button(page, '关闭动态效果')).toBeVisible()
+  const canvas = await openLive(page, true)
   await expect(canvas).toHaveAttribute('data-depth','wasm')
   const pause = button(page, '暂停')
   const replay = button(page, '重播')
@@ -124,29 +158,38 @@ test('示例会自动播放一次，拖动松手回到原位，长按可重播�
   await pause.click()
   await expect(replay).toBeVisible()
   await backToPhoto(page, page.locator('img.example'), '/images/tryon.jpg')
+  await expect(button(page, '关闭动态效果')).toBeVisible()
   expect(calls).toEqual([status])
 })
 
 test('减少动态时另一张示例保持静止，用户可主动播放，原照和商品图无入口', async ({ page, calls }) => {
   await page.emulateMedia({ reducedMotion: 'reduce' })
+  const now = new Date('2026-12-14T00:00:00Z')
+  await page.clock.install({ time: now })
+  await page.clock.pauseAt(new Date(now.getTime()+1000))
   await page.goto('/')
   await button(page, '查看示例').click()
   const dialog = page.getByRole('dialog')
   for (const name of ['原照', '商品图']) {
     await dialog.getByRole('button', { name, exact: true }).click()
     await expect(button(page, '3D Live')).toHaveCount(0)
+    await expect(dialog.locator('.vf-live-switch')).toHaveCount(0)
   }
   await dialog.getByRole('button', { name: '单手叉腰', exact: true }).click()
-  const canvas = await openLive(page)
+  await expect(button(page, '开启动效')).toBeVisible()
+  const canvas = await openLive(page, true)
   const replay = button(page, '重播')
   // A normal automatic cycle would also show Replay after about 3.6 seconds.
   await expect(replay).toBeVisible({ timeout: 800 })
   const resting = await frame(canvas)
+  await page.clock.fastForward(960)
   expect(await changed(canvas, resting)).toBeLessThan(.003)
   await replay.click()
   await expect(button(page, '暂停')).toBeVisible()
-  await expect.poll(() => changed(canvas, resting)).toBeGreaterThan(.01)
+  await page.clock.fastForward(960)
+  expect(await changed(canvas, resting)).toBeGreaterThan(.01)
   await backToPhoto(page, dialog.locator('img.example'), '/images/tryon-pose.jpg')
+  await expect(button(page, '开启动效')).toBeVisible()
   expect(calls).toEqual([status])
 })
 
@@ -163,6 +206,7 @@ test('试穿结果与历史在本地打开 3D Live，退出后保留同一张试
   await expect(photo).toBeVisible()
   await button(page, '原照').click()
   await expect(button(page, '3D Live')).toHaveCount(0)
+  await expect(dialog.locator('.vf-live-switch')).toHaveCount(0)
   await button(page, 'AI 试穿').click()
   await openLive(page)
   await backToPhoto(page, photo, image)
@@ -176,19 +220,36 @@ test('试穿结果与历史在本地打开 3D Live，退出后保留同一张试
   expect(calls).toEqual([status, status, inspect, edit])
 })
 
-test('WebGL 不可用时保留原照片并提示，仍可退出 3D Live', async ({ page, calls }) => {
-  await page.addInitScript(() => {
+async function blockWebGL(page: Page, fullScreenOnly: boolean) {
+  await page.addInitScript(onlyFullScreen => {
     const proto = HTMLCanvasElement.prototype
     proto.getContext = new Proxy(proto.getContext, {
       apply(target, canvas, args) {
-        if (/^(experimental-)?webgl2?$/.test(args[0])) return null
+        const blocked = !onlyFullScreen || canvas.classList.contains('vf-live-canvas')
+        if (blocked && /^(experimental-)?webgl2?$/.test(args[0])) return null
         return Reflect.apply(target, canvas, args)
       },
     })
-  })
+  }, fullScreenOnly)
+}
+
+test('WebGL 不可用时保留原图并隐藏动效开关', async ({ page, calls }) => {
+  await blockWebGL(page, false)
   await page.goto('/')
   await button(page, '查看示例').click()
-  await button(page, '3D Live').click()
+  await expectPhotoControls(page)
+  await expect(page.locator('.vf-live-switch')).toHaveCount(0)
+  await expect(page.locator('.vf-inline-live[data-ready=true]')).toHaveCount(0)
+  await expect(page.locator('img.example')).toHaveAttribute('src', '/images/tryon.jpg')
+  expect(calls).toEqual([status])
+})
+
+test('内联动效可用但全屏 WebGL 创建失败时保留原图、提示并允许返回', async ({ page, calls }) => {
+  await blockWebGL(page, true)
+  await page.goto('/')
+  await button(page, '查看示例').click()
+  await expect(page.locator('.vf-inline-live[data-ready=true]')).toBeVisible({ timeout: 12_000 })
+  await holdLiveSwitch(page, false)
   const live = page.locator('.vf-live')
   await expect(live.getByRole('alert')).toBeVisible()
   await expect(live.locator('img')).toBeVisible()
@@ -251,6 +312,7 @@ test('新成图和历史记录打开即播放 3D Live，关闭动效、对比、
   async function expectAutoplay() {
     await ready()
     await expect(inline).toBeVisible()
+    await expectPhotoControls(page)
     await expect(page.locator('canvas.vf-live-canvas')).toHaveCount(0)
     expect((await photo.getAttribute('src')) === image).toBe(true)
     await expect(inline).toHaveAttribute('data-playing','true')
@@ -267,11 +329,6 @@ test('新成图和历史记录打开即播放 3D Live，关闭动效、对比、
   await expect(off).toBeVisible()
   const area = (await inline.boundingBox())!
   const toggle = (await off.boundingBox())!
-  const volume = (await button(page,'3D 预览').boundingBox())!
-  const live = (await button(page,'3D Live').boundingBox())!
-  // Leave the central third of the hem and shoes unobstructed.
-  expect(volume.x + volume.width).toBeLessThan(area.x + area.width/3)
-  expect(live.x).toBeGreaterThan(area.x + area.width*2/3)
   expect(toggle.x + toggle.width / 2).toBeLessThan(area.x + area.width / 2)
   expect(toggle.y + toggle.height / 2).toBeLessThan(area.y + area.height / 2)
   await off.click()
@@ -287,13 +344,15 @@ test('新成图和历史记录打开即播放 3D Live，关闭动效、对比、
   await expect(photo).toHaveAttribute('src', '/images/selfie.webp')
   await button(page, 'AI 试穿').click()
   await ready()
-  await button(page, '放大图片').click()
+  const zoom = button(page, '放大图片')
+  const box = (await zoom.boundingBox())!
+  await zoom.click({ position: { x: box.width - 60, y: box.height - 32 } })
   await expect(inline).toHaveCount(0)
   await expect(button(page, '缩小图片')).toHaveAttribute('aria-pressed', 'true')
   await button(page, '缩小图片').click()
   await ready()
 
-  await openLive(page)
+  await openLive(page, true)
   await expect(inline).toHaveCount(0)
   await backToPhoto(page, photo, image)
   await button(page, '关闭').click()
@@ -304,7 +363,7 @@ test('新成图和历史记录打开即播放 3D Live，关闭动效、对比、
   expect(calls).toEqual([status, status, inspect, edit])
 })
 
-test('两个入口和内联动效复用同一个本机推理任务，切换照片重新估算', async ({page,calls}) => {
+test('长按全屏、3D 预览和内联动效复用同一个本机推理任务，切换照片重新估算', async ({page,calls}) => {
   await page.addInitScript(() => {
     let count=0
     window.VFNative = {

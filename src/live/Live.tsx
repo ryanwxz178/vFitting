@@ -11,12 +11,15 @@ type Contact = {id:number; x:number; y:number; timer:number; moved:boolean}
 
 type Cache = {src:string; job:AbortController; promise:Promise<LiveScene|undefined>; ready:boolean}
 const Session = createContext<{
+  openLive: (src:string) => void
   covered: boolean; enabled: boolean; toggle: () => void; cache:RefObject<Cache | undefined>
 } | null>(null)
 
 // Keep just the last reconstruction while the photo sheet is open. Switching
 // to full screen reuses the geometry, never a second active camera or sensor.
-export function LiveSession({covered,children}:{covered:boolean; children:ReactNode}) {
+export function LiveSession({covered,openLive,children}:{
+  covered:boolean; openLive:(src:string)=>void; children:ReactNode
+}) {
   const [enabled,setEnabled]=useState(()=>!reduced())
   const cache=useRef<Cache | undefined>(undefined)
   useEffect(()=>()=>{ cache.current?.job.abort(); cache.current=undefined },[])
@@ -26,7 +29,7 @@ export function LiveSession({covered,children}:{covered:boolean; children:ReactN
       cache.current=undefined
     }
   },[enabled,covered])
-  return <Session.Provider value={{covered,enabled,cache,toggle:()=>setEnabled(v=>!v)}}>
+  return <Session.Provider value={{covered,openLive,enabled,cache,toggle:()=>setEnabled(v=>!v)}}>
     {children}
   </Session.Provider>
 }
@@ -51,18 +54,44 @@ export function useReconstruction() {
   },[cache])
 }
 
+// Keep the bottom of the photo clear. A tap still toggles the effect, while
+// a hold on the same control opens the full-screen player.
+function LiveSwitch({src,children}:{src:string; children:ReactNode}) {
+  const {enabled,toggle,openLive}=useContext(Session)!
+  const timer=useRef<number | undefined>(undefined)
+  function cancel() {
+    window.clearTimeout(timer.current)
+    timer.current=undefined
+  }
+  useEffect(()=>cancel,[src])
+  return <button type="button" className="vf-live-switch"
+    aria-label={enabled ? '关闭动态效果' : '开启动效'}
+    title="长按全屏查看" aria-keyshortcuts="Shift+Enter"
+    onContextMenu={e=>e.preventDefault()}
+    onPointerDown={e=>{
+      if (e.button!==0 || !e.isPrimary) return
+      cancel()
+      timer.current=window.setTimeout(()=>openLive(src),450)
+    }}
+    onPointerUp={cancel} onPointerCancel={cancel} onPointerLeave={cancel}
+    onKeyDown={e=>{
+      if (e.shiftKey && e.key==='Enter') {
+        e.preventDefault()
+        openLive(src)
+      }
+    }}
+    onClick={toggle}>{children}</button>
+}
+
 export function InlineLive({src}:{src:string}) {
   const session=useContext(Session)!
   if (session.covered) return null
-  if (!session.enabled) return <button className="vf-live-switch" aria-label="开启动效" onClick={session.toggle}>
-    <CircleOff size={15}/>静态
-  </button>
+  if (!session.enabled) return <LiveSwitch src={src}><CircleOff size={15}/>静态</LiveSwitch>
   return <Live key={src} src={src} inline/>
 }
 
 export function Live({src,inline=false}:{src:string; inline?:boolean}) {
   const reconstruct=useReconstruction()
-  const {toggle:toggleLive}=useContext(Session)!
   const photo = useRef<HTMLImageElement>(null)
   const canvas = useRef<HTMLCanvasElement>(null)
   const camera = useRef<ReturnType<typeof motion> | undefined>(undefined)
@@ -199,9 +228,9 @@ export function Live({src,inline=false}:{src:string; inline?:boolean}) {
   }
   if (inline) return <>
     <canvas className="vf-inline-live" aria-hidden="true" data-ready={ready} data-playing={playing} ref={canvas}/>
-    {!error && <button type="button" className="vf-live-switch" aria-label="关闭动态效果" onClick={toggleLive}>
+    {!error && <LiveSwitch src={src}>
       {ready ? <i className="vf-live-mark" aria-hidden="true"/> : <LoaderCircle className="spin" size={15}/>}LIVE
-    </button>}
+    </LiveSwitch>}
   </>
   return <section className="vf-live" aria-label="空间试穿照">
     <div className="vf-live-stage">

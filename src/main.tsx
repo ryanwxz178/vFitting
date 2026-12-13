@@ -16,7 +16,7 @@ import { validProfile } from './profile'
 import { prioritize } from './framing'
 import { usePoseOrder } from './usePoseOrder'
 import { InlineLive, Live, LiveSession } from './live/Live'
-import { PreviewButtons, Volume, type Viewer } from './volume/Volume'
+import { PreviewButton, Volume, type Viewer } from './volume/Volume'
 import './style.css'
 
 const titles = {
@@ -33,7 +33,9 @@ const sampleHints = {
   garment: '未上传服装，将使用默认示例中的红色针织衫。',
 }
 
-function Sheet({ panel, close, back, children }: {panel: Panel; close: () => void; back: boolean; children: ReactNode}) {
+function Sheet({ panel, close, back, openLive, children }: {
+  panel: Panel; close: () => void; back: boolean; openLive: (src:string) => void; children: ReactNode
+}) {
   const ref = useRef<HTMLDialogElement>(null)
   useEffect(() => {
     const dialog = ref.current!
@@ -51,7 +53,7 @@ function Sheet({ panel, close, back, children }: {panel: Panel; close: () => voi
         {panel === 'volume' || panel === 'live' ? <button className="vf-back-photo" onClick={close}><ArrowLeft size={17}/>返回照片</button> :
           !locked && <button aria-label={back ? '返回' : '关闭'} onClick={close} className="round">{back ? <ArrowLeft/> : <X/>}</button>}
       </header>
-      <LiveSession covered={panel==='live' || panel==='volume'}>{children}</LiveSession>
+      <LiveSession openLive={openLive} covered={panel==='live' || panel==='volume'}>{children}</LiveSession>
     </div>
   </dialog>
 }
@@ -323,7 +325,8 @@ function FittingRoom() {
     </main>
     {notice && !panel && <div className="toast" role="status">{notice}</div>}
 
-    {panel && <Sheet key={panel} panel={viewer?.mode ?? panel} close={close} back={back}>
+    {panel && <Sheet key={panel} panel={viewer?.mode ?? panel} close={close} back={back}
+      openLive={src => setViewer({mode:'live',src})}>
       {viewer?.mode === 'volume' && <Volume src={viewer.src}/>}
       {viewer?.mode === 'live' && <Live src={viewer.src}/>}
       {(panel === 'selfie' || panel === 'garment') && <PhotoPicker slot={panel} onSave={image => {
@@ -410,7 +413,7 @@ function Example({preview}: {preview: (viewer: Viewer) => void}) {
     <div className="vf-photo-frame">
       <img className="example" src={'/images/' + files[view]} alt={labels[view]}/>
       {(view === 1 || view === 2) && <InlineLive src={'/images/' + files[view]}/>}
-      {(view === 1 || view === 2) && <PreviewButtons src={'/images/' + files[view]} open={preview}/>}
+      {(view === 1 || view === 2) && <PreviewButton src={'/images/' + files[view]} open={preview}/>}
     </div>
     <div className="vf-compare">{labels.map((label,i) => <button key={label} aria-pressed={i === view} onClick={() => select(i)}>{label}</button>)}</div>
     <p className="note">同一位虚构人物、同一件针织衫。保留原姿势时，更容易对比脸部和衣领。单手叉腰时，画面外的下半身由 AI 补全。</p>

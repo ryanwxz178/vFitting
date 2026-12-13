@@ -3,7 +3,7 @@ import { Download, Images, Shirt, Trash2, ZoomIn, ZoomOut } from 'lucide-react'
 import { deleteLook, listLooks, type Look } from './storage'
 import { exportImage } from './native'
 import { InlineLive } from './live/Live'
-import { PreviewButtons, type Viewer } from './volume/Volume'
+import { PreviewButton, type Viewer } from './volume/Volume'
 import './result.css'
 
 function method(look: Look) {
@@ -145,7 +145,7 @@ export function Result({ look, saved, preview, onDelete, source, onAnother }: Re
     <div className="vf-photo-frame">
       <InspectPhoto key={look.id + current} src={src} live={look.version===2 && current==='tryon' && !deleting}
         alt={current === 'tryon' ? look.pose + '试穿效果' : labels[current]}/>
-      {current === 'tryon' && !deleting && !working && <PreviewButtons src={look.image} open={preview}/>}
+      {current === 'tryon' && !deleting && !working && <PreviewButton src={look.image} open={preview}/>}
     </div>
     {comparison && <div className="vf-compare" role="group" aria-label="对比照片">
       {(['selfie', 'tryon', 'garment'] as const).map(key => <button key={key} type="button"

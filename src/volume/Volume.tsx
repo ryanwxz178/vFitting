@@ -1,16 +1,15 @@
 import { useEffect, useLayoutEffect, useRef, useState, type PointerEvent } from 'react'
-import { Box, Orbit, LoaderCircle, Minus, Pause, Play, Plus, RotateCcw } from 'lucide-react'
+import { Box, LoaderCircle, Minus, Pause, Play, Plus, RotateCcw } from 'lucide-react'
 import { useReconstruction } from '../live/Live'
 import { loadImage } from '../photos'
 import { front, limit, renderer } from './renderer'
 import './volume.css'
 
 export type Viewer = {mode:'volume'|'live'; src:string}
-export function PreviewButtons({open,src}: {open:(viewer:Viewer)=>void; src:string}) {
-  return <div className="vf-preview-actions">
-    <button type="button" className="vf-preview" onClick={() => open({mode:'volume',src})}><Box size={17}/>3D 预览</button>
-    <button type="button" className="vf-preview" onClick={() => open({mode:'live',src})}><Orbit size={18}/>3D Live</button>
-  </div>
+export function PreviewButton({open,src}: {open:(viewer:Viewer)=>void; src:string}) {
+  return <button type="button" className="vf-preview" onClick={() => open({mode:'volume',src})}>
+    <Box size={17}/>3D 预览
+  </button>
 }
 
 type Point = {x: number; y: number}

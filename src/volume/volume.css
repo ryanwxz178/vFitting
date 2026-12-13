@@ -1,10 +1,7 @@
 .vf-photo-frame { position: relative }
-.vf-preview-actions {
-  position: absolute; bottom: 12px; inset-inline: 12px; display: flex; justify-content: space-between;
-  pointer-events: none;
-}
 .vf-preview {
-  display: flex; align-items: center; white-space: nowrap; pointer-events: auto;
+  position: absolute; bottom: 12px; inset-inline-start: 12px;
+  display: flex; align-items: center; white-space: nowrap;
   gap: 6px; background: #fffffff2; box-shadow: 0 1px 8px #2418111c; padding: 0 12px;
   height: 40px; font-size: 14px; font-weight: 610; border-radius: 24px;
 }
@@ -38,8 +35,7 @@
 .vf-gesture { font-size: 14px; margin-top: 14px }
 .vf-depth-note { margin: 4px auto 0; color: #6d6c70; font-size: 12px; max-width: 36em }
 @media(max-width:359px) {
-  .vf-preview-actions { inset-inline: 8px }
-  .vf-preview { padding: 0 9px; font-size: 13px; gap: 5px }
+  .vf-preview { inset-inline-start: 8px; padding: 0 9px; font-size: 13px; gap: 5px }
   .vf-view-tools { gap: 6px; font-size: 13px }
   .vf-orbit { width: 92px }
 }
